@@ -6,9 +6,9 @@ import {
   SafeAreaView,
   FlatList,
   TouchableOpacity,
-  Alert,
 } from 'react-native';
 import { theme } from '../theme';
+import { showAlert } from '../utils/alert';
 
 const ROOMS = [
   {
@@ -72,11 +72,11 @@ export default function CommunityScreen() {
   const onPressRoom = (room) => {
     const already = joined[room.id];
     if (already) {
-      Alert.alert(room.name, 'Room chat opens here in the next release. You are already a member.');
+      showAlert(room.name, 'Room chat opens here in the next release. You are already a member.');
       return;
     }
     setJoined((prev) => ({ ...prev, [room.id]: true }));
-    Alert.alert('Welcome', `You joined ${room.name}. Stay kind — rooms are moderated.`);
+    showAlert('Welcome', `You joined ${room.name}. Stay kind — rooms are moderated.`);
   };
 
   return (

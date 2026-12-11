@@ -116,21 +116,18 @@ export default function HomeScreen() {
   );
 
   const handleScreeningComplete = async (answers) => {
+    // Close check-in immediately so users aren't stuck on a spinner if the API is down
+    setShowScreening(false);
     try {
-      setLoading(true);
-      await apiClient.post('/assess/submit', {
+      await apiClient.post('/submit', {
         user_id: userId,
         answers,
       });
-      await saveScreeningStatus('true');
-      setShowScreening(false);
     } catch (error) {
       console.error('Critical Assessment Submission Error:', error);
-      // Soft-fail for offline: still unlock home so UX isn't blocked forever
-      await saveScreeningStatus('true');
-      setShowScreening(false);
+      // Soft-fail for offline / unreachable backend
     } finally {
-      setLoading(false);
+      await saveScreeningStatus('true');
     }
   };
 

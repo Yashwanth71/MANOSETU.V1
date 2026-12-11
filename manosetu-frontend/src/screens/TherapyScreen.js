@@ -6,10 +6,10 @@ import {
   SafeAreaView,
   FlatList,
   TouchableOpacity,
-  Alert,
   ScrollView,
 } from 'react-native';
 import { theme } from '../theme';
+import { showAlert } from '../utils/alert';
 
 const FILTERS = ['All', 'Anxiety', 'Depression', 'Students', 'Sleep'];
 
@@ -64,12 +64,15 @@ export default function TherapyScreen() {
   }, [filter]);
 
   const book = (therapist) => {
-    Alert.alert(
+    showAlert(
       `Book ${therapist.name}`,
       `Next available: ${therapist.nextSlot}\nSession fee: ${therapist.fee}\n\nBooking confirmation will connect to the therapy service next.`,
       [
         { text: 'Not now', style: 'cancel' },
-        { text: 'Request slot', onPress: () => Alert.alert('Requested', 'We will confirm your session shortly.') },
+        {
+          text: 'Request slot',
+          onPress: () => showAlert('Requested', 'We will confirm your session shortly.'),
+        },
       ]
     );
   };

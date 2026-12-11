@@ -10,9 +10,10 @@ import {
   KeyboardAvoidingView,
   Platform,
   Linking,
-  Alert,
+  Platform,
 } from 'react-native';
 import { theme } from '../theme';
+import { showAlert } from '../utils/alert';
 
 const QUICK_REPLIES = [
   'I feel anxious',
@@ -62,14 +63,18 @@ export default function ChatScreen() {
   };
 
   const openCrisis = () => {
-    Alert.alert(
+    showAlert(
       'Crisis support',
       'If you are in immediate danger, call your local emergency number. In India you can dial AASRA (91-9820466726) or iCall (9152987821).',
       [
         { text: 'Close', style: 'cancel' },
         {
-          text: 'Call AASRA',
-          onPress: () => Linking.openURL('tel:919820466726'),
+          text: Platform.OS === 'web' ? 'OK' : 'Call AASRA',
+          onPress: () => {
+            if (Platform.OS !== 'web') {
+              Linking.openURL('tel:919820466726');
+            }
+          },
         },
       ]
     );
