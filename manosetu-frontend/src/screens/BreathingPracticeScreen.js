@@ -8,7 +8,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useTheme } from '../theme';
+import { useTheme, fontFamily } from '../theme';
 import BreathingSession from '../components/BreathingSession';
 import { BREATHING_TECHNIQUES } from '../data/exploreCatalog';
 import { bumpAnalytics } from '../storage/secureStore';
@@ -16,6 +16,9 @@ import { showAlert } from '../utils/alert';
 
 const DURATIONS = [3, 5, 7];
 
+/**
+ * Quiet focused player chrome — Figma-inspired calm session surface.
+ */
 export default function BreathingPracticeScreen({ navigation, route }) {
   const { theme } = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -31,12 +34,12 @@ export default function BreathingPracticeScreen({ navigation, route }) {
       <View style={styles.topBar}>
         <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
           <Ionicons name="chevron-back" size={22} color={theme.brand.primary} />
-          <Text style={styles.backText}>Explore</Text>
+          <Text style={styles.backText}>Back</Text>
         </TouchableOpacity>
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <Text style={styles.eyebrow}>Calming technique</Text>
+        <Text style={styles.eyebrow}>Quiet practice</Text>
         <Text style={styles.title}>{technique.name}</Text>
         <Text style={styles.subtitle}>{technique.description}</Text>
 
@@ -98,21 +101,37 @@ function createStyles(theme) {
     container: { flex: 1, backgroundColor: theme.background.app },
     topBar: { paddingHorizontal: 12, paddingTop: 8 },
     backBtn: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, paddingHorizontal: 4 },
-    backText: { fontSize: 16, fontWeight: '600', color: theme.brand.primary },
+    backText: {
+      fontFamily: fontFamily.bold,
+      fontSize: 16,
+      color: theme.brand.primary,
+    },
     content: { paddingHorizontal: 20, paddingBottom: 40 },
     eyebrow: {
+      fontFamily: fontFamily.bold,
       fontSize: 12,
-      fontWeight: '700',
       letterSpacing: 1.1,
       textTransform: 'uppercase',
       color: theme.brand.accent,
       marginBottom: 8,
     },
-    title: { fontSize: 28, fontWeight: '700', color: theme.text.primary, marginBottom: 8 },
-    subtitle: { fontSize: 15, color: theme.text.secondary, lineHeight: 22, marginBottom: 20 },
+    title: {
+      fontFamily: fontFamily.bold,
+      fontSize: 28,
+      letterSpacing: -0.4,
+      color: theme.text.primary,
+      marginBottom: 8,
+    },
+    subtitle: {
+      fontFamily: fontFamily.regular,
+      fontSize: 15,
+      color: theme.text.secondary,
+      lineHeight: 22,
+      marginBottom: 20,
+    },
     sectionLabel: {
+      fontFamily: fontFamily.bold,
       fontSize: 12,
-      fontWeight: '700',
       letterSpacing: 0.8,
       textTransform: 'uppercase',
       color: theme.text.muted,
@@ -128,7 +147,10 @@ function createStyles(theme) {
       borderColor: theme.border.subtle,
     },
     chipActive: { backgroundColor: theme.brand.primary, borderColor: theme.brand.primary },
-    chipText: { fontWeight: '600', color: theme.text.secondary },
+    chipText: {
+      fontFamily: fontFamily.medium,
+      color: theme.text.secondary,
+    },
     chipTextActive: { color: theme.text.onPrimary },
     horizontalScroll: { flexGrow: 0, flexShrink: 0 },
     techRow: { gap: 10, paddingBottom: 8, marginBottom: 16 },
@@ -137,7 +159,7 @@ function createStyles(theme) {
       padding: 14,
       borderRadius: theme.radius.md,
       backgroundColor: theme.background.surface,
-      borderWidth: 1.5,
+      borderWidth: 1,
       borderColor: theme.border.subtle,
       marginRight: 4,
     },
@@ -145,9 +167,18 @@ function createStyles(theme) {
       borderColor: theme.brand.primary,
       backgroundColor: theme.brand.primarySoft,
     },
-    techName: { fontSize: 14, fontWeight: '700', color: theme.text.primary, marginBottom: 4 },
+    techName: {
+      fontFamily: fontFamily.bold,
+      fontSize: 14,
+      color: theme.text.primary,
+      marginBottom: 4,
+    },
     techNameActive: { color: theme.brand.primary },
-    techTag: { fontSize: 11, color: theme.text.muted, fontWeight: '600' },
+    techTag: {
+      fontFamily: fontFamily.medium,
+      fontSize: 11,
+      color: theme.text.muted,
+    },
     sessionCard: {
       backgroundColor: theme.background.surface,
       borderRadius: theme.radius.xl,

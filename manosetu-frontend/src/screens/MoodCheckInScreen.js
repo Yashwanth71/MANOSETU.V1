@@ -152,7 +152,7 @@ export default function MoodCheckInScreen({ navigation, route }) {
                   style={[styles.nextCard, { backgroundColor: theme.brand.primarySoft }]}
                   onPress={() => {
                     navigation.goBack();
-                    navigation.getParent()?.navigate('Manas AI');
+                    navigation.getParent()?.navigate('Manas');
                   }}
                 >
                   <Ionicons name="chatbubbles-outline" size={22} color={theme.brand.primary} />

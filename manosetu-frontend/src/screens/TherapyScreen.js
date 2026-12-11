@@ -8,9 +8,10 @@ import {
   ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useTheme } from '../theme';
+import { useTheme, fontFamily } from '../theme';
 import { showAlert } from '../utils/alert';
 import { bumpAnalytics } from '../storage/secureStore';
+import SosButton from '../components/ui/SosButton';
 
 const FILTERS = ['All', 'Anxiety', 'Depression', 'Students', 'Sleep'];
 
@@ -26,6 +27,7 @@ const THERAPISTS = [
     nextSlot: 'Today, 6:30 PM',
     fee: '₹999',
     mode: 'Video',
+    trialNote: 'First session clarity call available',
   },
   {
     id: '2',
@@ -38,6 +40,7 @@ const THERAPISTS = [
     nextSlot: 'Tomorrow, 11:00 AM',
     fee: '₹1299',
     mode: 'In-person / Video',
+    trialNote: 'Paid consult · insurance receipt on request',
   },
   {
     id: '3',
@@ -50,9 +53,14 @@ const THERAPISTS = [
     nextSlot: 'Today, 8:00 PM',
     fee: '₹699',
     mode: 'Video',
+    trialNote: 'Student-friendly rate · free intro chat',
   },
 ];
 
+/**
+ * Therapy — soft intro → profiles → clear free vs paid → book.
+ * AI never pretends to be the therapist. SOS always in chrome.
+ */
 export default function TherapyScreen() {
   const { theme } = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -66,7 +74,7 @@ export default function TherapyScreen() {
   const book = (therapist) => {
     showAlert(
       `Book ${therapist.name}`,
-      `Next available: ${therapist.nextSlot}\nSession fee: ${therapist.fee}\n\nBooking confirmation will connect to the therapy service next.`,
+      `Next available: ${therapist.nextSlot}\nSession fee: ${therapist.fee}\n\n${therapist.trialNote}\n\nManas is not a therapist — this books a licensed human.`,
       [
         { text: 'Not now', style: 'cancel' },
         {
@@ -82,10 +90,21 @@ export default function TherapyScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.header}>
-        <Text style={styles.title}>Therapy</Text>
-        <Text style={styles.subtitle}>
-          Licensed care when self-help is not enough — browse profiles and book with clarity.
+      <View style={styles.headerRow}>
+        <View style={styles.headerCopy}>
+          <Text style={styles.title}>Therapy</Text>
+          <Text style={styles.subtitle}>
+            Licensed care when self-help is not enough — browse with clarity on free vs paid.
+          </Text>
+        </View>
+        <SosButton compact />
+      </View>
+
+      <View style={styles.introCard}>
+        <Text style={styles.introTitle}>Human path</Text>
+        <Text style={styles.introBody}>
+          Manas stays your AI companion. Therapy here is always a real professional — paywalls only
+          appear at booking, never mid-care in chat.
         </Text>
       </View>
 
@@ -142,6 +161,8 @@ export default function TherapyScreen() {
               ))}
             </View>
 
+            <Text style={styles.trialNote}>{item.trialNote}</Text>
+
             <View style={styles.metaRow}>
               <Text style={styles.meta}>{item.experience} experience</Text>
               <Text style={styles.metaDot}>·</Text>
@@ -172,9 +193,50 @@ export default function TherapyScreen() {
 function createStyles(theme) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: theme.background.app },
-    header: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 4 },
-    title: { fontSize: 28, fontWeight: '700', color: theme.text.primary, marginBottom: 6 },
-    subtitle: { fontSize: 14, color: theme.text.secondary, lineHeight: 21 },
+    headerRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      paddingHorizontal: 20,
+      paddingTop: 12,
+      paddingBottom: 4,
+      gap: 12,
+    },
+    headerCopy: { flex: 1 },
+    title: {
+      fontFamily: fontFamily.bold,
+      fontSize: 28,
+      letterSpacing: -0.4,
+      color: theme.text.primary,
+      marginBottom: 6,
+    },
+    subtitle: {
+      fontFamily: fontFamily.regular,
+      fontSize: 14,
+      color: theme.text.secondary,
+      lineHeight: 21,
+    },
+    introCard: {
+      marginHorizontal: 20,
+      marginTop: 12,
+      marginBottom: 4,
+      backgroundColor: theme.isDark ? '#2A1848' : '#F0E8FF',
+      borderRadius: theme.radius.md,
+      borderWidth: 1,
+      borderColor: theme.border.subtle,
+      padding: 14,
+    },
+    introTitle: {
+      fontFamily: fontFamily.bold,
+      fontSize: 13,
+      color: theme.brand.therapy,
+      marginBottom: 4,
+    },
+    introBody: {
+      fontFamily: fontFamily.regular,
+      fontSize: 13,
+      lineHeight: 19,
+      color: theme.text.secondary,
+    },
     filtersScroll: { flexGrow: 0, flexShrink: 0 },
     filters: {
       paddingHorizontal: 20,
@@ -196,12 +258,22 @@ function createStyles(theme) {
       backgroundColor: theme.brand.primary,
       borderColor: theme.brand.primary,
     },
-    filterText: { fontSize: 13, lineHeight: 18, fontWeight: '600', color: theme.text.secondary },
+    filterText: {
+      fontFamily: fontFamily.medium,
+      fontSize: 13,
+      lineHeight: 18,
+      color: theme.text.secondary,
+    },
     filterTextActive: {
       color: theme.text.onPrimary,
     },
     list: { paddingHorizontal: 20, paddingBottom: 28 },
-    empty: { textAlign: 'center', color: theme.text.muted, marginTop: 40 },
+    empty: {
+      fontFamily: fontFamily.medium,
+      textAlign: 'center',
+      color: theme.text.muted,
+      marginTop: 40,
+    },
     card: {
       backgroundColor: theme.background.surface,
       borderRadius: theme.radius.lg,
@@ -215,28 +287,63 @@ function createStyles(theme) {
       width: 48,
       height: 48,
       borderRadius: 24,
-      backgroundColor: theme.brand.accentSoft,
+      backgroundColor: theme.isDark ? '#2A1848' : '#F0E8FF',
       alignItems: 'center',
       justifyContent: 'center',
       marginRight: 12,
     },
-    avatarText: { fontSize: 18, fontWeight: '700', color: theme.brand.accent },
+    avatarText: {
+      fontFamily: fontFamily.bold,
+      fontSize: 18,
+      color: theme.brand.therapy,
+    },
     identity: { flex: 1 },
-    name: { fontSize: 16, fontWeight: '700', color: theme.text.primary },
-    credentials: { fontSize: 12, color: theme.text.muted, marginTop: 2 },
+    name: {
+      fontFamily: fontFamily.bold,
+      fontSize: 16,
+      color: theme.text.primary,
+    },
+    credentials: {
+      fontFamily: fontFamily.medium,
+      fontSize: 12,
+      color: theme.text.muted,
+      marginTop: 2,
+    },
     ratingBlock: { alignItems: 'flex-end' },
-    rating: { fontSize: 16, fontWeight: '800', color: theme.brand.wellness },
-    reviews: { fontSize: 11, color: theme.text.muted },
-    tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 },
+    rating: {
+      fontFamily: fontFamily.bold,
+      fontSize: 16,
+      color: theme.brand.wellness,
+    },
+    reviews: {
+      fontFamily: fontFamily.medium,
+      fontSize: 11,
+      color: theme.text.muted,
+    },
+    tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 },
     tag: {
       backgroundColor: theme.brand.primarySoft,
       paddingHorizontal: 10,
       paddingVertical: 4,
       borderRadius: theme.radius.full,
     },
-    tagText: { fontSize: 12, fontWeight: '600', color: theme.brand.primary },
+    tagText: {
+      fontFamily: fontFamily.medium,
+      fontSize: 12,
+      color: theme.brand.primary,
+    },
+    trialNote: {
+      fontFamily: fontFamily.medium,
+      fontSize: 12,
+      color: theme.brand.therapy,
+      marginBottom: 10,
+    },
     metaRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 14 },
-    meta: { fontSize: 13, color: theme.text.secondary },
+    meta: {
+      fontFamily: fontFamily.regular,
+      fontSize: 13,
+      color: theme.text.secondary,
+    },
     metaDot: { marginHorizontal: 6, color: theme.text.muted },
     footer: {
       flexDirection: 'row',
@@ -247,22 +354,33 @@ function createStyles(theme) {
       paddingTop: 12,
     },
     slotLabel: {
+      fontFamily: fontFamily.bold,
       fontSize: 11,
       color: theme.text.muted,
-      fontWeight: '600',
       textTransform: 'uppercase',
+      letterSpacing: 0.6,
     },
-    slotValue: { fontSize: 14, fontWeight: '700', color: theme.text.primary, marginTop: 2 },
-    fee: { fontSize: 12, color: theme.brand.accent, fontWeight: '600', marginTop: 2 },
+    slotValue: {
+      fontFamily: fontFamily.bold,
+      fontSize: 14,
+      color: theme.text.primary,
+      marginTop: 2,
+    },
+    fee: {
+      fontFamily: fontFamily.medium,
+      fontSize: 12,
+      color: theme.brand.accent,
+      marginTop: 2,
+    },
     button: {
       backgroundColor: theme.brand.primary,
       paddingHorizontal: 22,
       paddingVertical: 12,
-      borderRadius: theme.radius.md,
+      borderRadius: theme.radius.xl,
     },
     buttonText: {
+      fontFamily: fontFamily.bold,
       color: theme.text.onPrimary,
-      fontWeight: '700',
       fontSize: 15,
     },
   });

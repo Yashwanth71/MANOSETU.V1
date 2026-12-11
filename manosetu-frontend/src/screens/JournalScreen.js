@@ -14,7 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
-import { useTheme } from '../theme';
+import { useTheme, fontFamily } from '../theme';
 import { showAlert } from '../utils/alert';
 import {
   MOOD_OPTIONS,
@@ -27,7 +27,9 @@ import {
   saveJournalEntry,
   updateJournalEntry,
   deleteJournalEntry,
+  getLocalIsoDate,
 } from '../storage/secureStore';
+import SosButton from '../components/ui/SosButton';
 
 function formatEntryDate(isoString) {
   if (!isoString) return '';
@@ -190,21 +192,45 @@ export default function JournalScreen({ navigation, route }) {
     };
   };
 
+  const calendarDays = useMemo(() => {
+    const days = [];
+    for (let i = 6; i >= 0; i -= 1) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      const iso = getLocalIsoDate(d);
+      const hasEntry = entries.some((e) => {
+        if (!e?.createdAt) return false;
+        return getLocalIsoDate(new Date(e.createdAt)) === iso;
+      });
+      days.push({
+        iso,
+        label: ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'][d.getDay()],
+        dayNum: d.getDate(),
+        hasEntry,
+        isToday: i === 0,
+      });
+    }
+    return days;
+  }, [entries]);
+
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.topBar}>
         <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
           <Ionicons name="chevron-back" size={22} color={theme.brand.primary} />
-          <Text style={styles.backText}>Back</Text>
+          <Text style={styles.backText}>Home</Text>
         </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.newBtn}
-          onPress={() => openNewComposer()}
-          activeOpacity={0.85}
-        >
-          <Ionicons name="add" size={18} color={theme.text.onPrimary} />
-          <Text style={styles.newBtnText}>Write</Text>
-        </TouchableOpacity>
+        <View style={styles.topBarActions}>
+          <SosButton compact />
+          <TouchableOpacity
+            style={styles.newBtn}
+            onPress={() => openNewComposer()}
+            activeOpacity={0.85}
+          >
+            <Ionicons name="add" size={18} color={theme.text.onPrimary} />
+            <Text style={styles.newBtnText}>Write</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       <FlatList
@@ -217,8 +243,29 @@ export default function JournalScreen({ navigation, route }) {
             <Text style={styles.eyebrow}>Private reflections</Text>
             <Text style={styles.title}>Journal</Text>
             <Text style={styles.subtitle}>
-              Unfiltered thoughts stored privately on your device. Write freely or pick a gentle prompt.
+              Mood check-ins and Manas stubs land here. Stored on-device — write freely.
             </Text>
+
+            <View style={styles.calendarStrip}>
+              {calendarDays.map((day) => (
+                <View
+                  key={day.iso}
+                  style={[
+                    styles.calendarDay,
+                    day.isToday && styles.calendarDayToday,
+                    day.hasEntry && styles.calendarDayFilled,
+                  ]}
+                >
+                  <Text style={[styles.calendarLabel, day.isToday && styles.calendarLabelToday]}>
+                    {day.label}
+                  </Text>
+                  <Text style={[styles.calendarNum, day.isToday && styles.calendarLabelToday]}>
+                    {day.dayNum}
+                  </Text>
+                  {day.hasEntry ? <View style={styles.calendarDot} /> : <View style={styles.calendarDotSpacer} />}
+                </View>
+              ))}
+            </View>
 
             <Text style={styles.sectionLabel}>Start from a prompt</Text>
             <ScrollView
@@ -501,8 +548,13 @@ function createStyles(theme) {
       paddingHorizontal: 20,
       paddingVertical: 10,
     },
+    topBarActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     backBtn: { flexDirection: 'row', alignItems: 'center', paddingVertical: 4, paddingRight: 8 },
-    backText: { fontSize: 16, fontWeight: '600', color: theme.brand.primary },
+    backText: {
+      fontFamily: fontFamily.bold,
+      fontSize: 16,
+      color: theme.brand.primary,
+    },
     newBtn: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -510,20 +562,76 @@ function createStyles(theme) {
       backgroundColor: theme.brand.primary,
       paddingHorizontal: 14,
       paddingVertical: 8,
-      borderRadius: theme.radius.full,
+      borderRadius: theme.radius.xl,
     },
-    newBtnText: { color: theme.text.onPrimary, fontSize: 14, fontWeight: '700' },
+    newBtnText: {
+      fontFamily: fontFamily.bold,
+      color: theme.text.onPrimary,
+      fontSize: 14,
+    },
     listContent: { paddingHorizontal: 20, paddingBottom: 36 },
     eyebrow: {
+      fontFamily: fontFamily.bold,
       fontSize: 12,
-      fontWeight: '700',
       letterSpacing: 1.1,
       textTransform: 'uppercase',
       color: theme.brand.accent,
       marginBottom: 6,
     },
-    title: { fontSize: 30, fontWeight: '700', color: theme.text.primary, marginBottom: 6 },
-    subtitle: { fontSize: 14, color: theme.text.secondary, lineHeight: 21, marginBottom: 20 },
+    title: {
+      fontFamily: fontFamily.bold,
+      fontSize: 30,
+      letterSpacing: -0.5,
+      color: theme.text.primary,
+      marginBottom: 6,
+    },
+    subtitle: {
+      fontFamily: fontFamily.regular,
+      fontSize: 14,
+      color: theme.text.secondary,
+      lineHeight: 21,
+      marginBottom: 16,
+    },
+    calendarStrip: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      marginBottom: 20,
+      gap: 4,
+    },
+    calendarDay: {
+      flex: 1,
+      alignItems: 'center',
+      paddingVertical: 10,
+      borderRadius: theme.radius.md,
+      backgroundColor: theme.background.surface,
+      borderWidth: 1,
+      borderColor: theme.border.subtle,
+    },
+    calendarDayToday: {
+      borderColor: theme.brand.primary,
+      backgroundColor: theme.brand.primarySoft,
+    },
+    calendarDayFilled: {},
+    calendarLabel: {
+      fontFamily: fontFamily.medium,
+      fontSize: 10,
+      color: theme.text.muted,
+      marginBottom: 4,
+    },
+    calendarNum: {
+      fontFamily: fontFamily.bold,
+      fontSize: 14,
+      color: theme.text.primary,
+    },
+    calendarLabelToday: { color: theme.brand.primary },
+    calendarDot: {
+      width: 5,
+      height: 5,
+      borderRadius: 2.5,
+      backgroundColor: theme.brand.accent,
+      marginTop: 6,
+    },
+    calendarDotSpacer: { height: 5, marginTop: 6 },
     sectionLabel: {
       fontSize: 12,
       fontWeight: '700',

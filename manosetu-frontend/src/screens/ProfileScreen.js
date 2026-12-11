@@ -112,18 +112,6 @@ export default function ProfileScreen({ navigation }) {
     return 'Rough';
   }, [chartDays]);
 
-  const streak = useMemo(() => {
-    let count = 0;
-    for (let i = 0; i < 14; i += 1) {
-      const d = new Date();
-      d.setDate(d.getDate() - i);
-      const iso = getLocalIsoDate(d);
-      if (moodHistory.some((h) => h.date === iso)) count += 1;
-      else if (i > 0) break;
-    }
-    return count;
-  }, [moodHistory]);
-
   const todayMoodMeta = todayEntry ? getMoodMeta(todayEntry.mood) : null;
   const idHint = userId ? `${userId.slice(0, 8)}…` : 'Guest';
 
@@ -168,11 +156,11 @@ export default function ProfileScreen({ navigation }) {
           </View>
         </View>
 
-        <Text style={styles.sectionTitle}>Wellness dashboard</Text>
+        <Text style={styles.sectionTitle}>Soft progress</Text>
         <View style={styles.statsRow}>
           <View style={[styles.statCard, { borderColor: theme.colors.blue[isDark ? 700 : 200] }]}>
-            <Text style={[styles.statValue, { color: theme.brand.primary }]}>{streak}</Text>
-            <Text style={styles.statLabel}>Day streak</Text>
+            <Text style={[styles.statValue, { color: theme.brand.primary }]}>{moodHistory.length}</Text>
+            <Text style={styles.statLabel}>Check-ins</Text>
           </View>
           <View style={[styles.statCard, { borderColor: theme.colors.orange[isDark ? 700 : 200] }]}>
             <Text style={[styles.statValue, { color: theme.brand.accent }]}>{avgMoodLabel}</Text>
@@ -180,9 +168,9 @@ export default function ProfileScreen({ navigation }) {
           </View>
           <View style={[styles.statCard, { borderColor: theme.colors.green[isDark ? 700 : 200] }]}>
             <Text style={[styles.statValue, { color: theme.brand.wellness }]}>
-              {journalEntries.length}
+              {analytics.chatMessages || 0}
             </Text>
-            <Text style={styles.statLabel}>Journal entries</Text>
+            <Text style={styles.statLabel}>Manas sessions</Text>
           </View>
         </View>
 
@@ -303,7 +291,7 @@ export default function ProfileScreen({ navigation }) {
           <Ionicons name="chevron-forward" size={18} color={theme.text.muted} />
         </TouchableOpacity>
 
-        <Text style={styles.footerNote}>ManoSetu v1 · Local-first · Blue · Orange · Green</Text>
+        <Text style={styles.footerNote}>ManoSetu · Local-first · Cream · Charcoal · Bridge-blue</Text>
       </ScrollView>
     </SafeAreaView>
   );

@@ -13,7 +13,7 @@ import {
   saveSessionMode,
 } from './src/storage/secureStore';
 import { AuthService } from './src/services/authService';
-import { ThemeProvider, useTheme } from './src/theme';
+import { ThemeProvider, useTheme, fontFamily } from './src/theme';
 
 import OnboardingScreen from './src/screens/OnboardingScreen';
 import HomeStack from './src/navigation/HomeStack';
@@ -26,14 +26,14 @@ const Tab = createBottomTabNavigator();
 
 const TAB_ICONS = {
   Home: { focused: 'home', idle: 'home-outline' },
-  'Manas AI': { focused: 'chatbubbles', idle: 'chatbubbles-outline' },
+  Manas: { focused: 'chatbubbles', idle: 'chatbubbles-outline' },
   Community: { focused: 'people', idle: 'people-outline' },
   Therapy: { focused: 'heart', idle: 'heart-outline' },
   Profile: { focused: 'person', idle: 'person-outline' },
 };
 
 function AppShell() {
-  const { theme, isDark } = useTheme();
+  const { theme, isDark, fontsLoaded } = useTheme();
   const insets = useSafeAreaInsets();
   const styles = useMemo(() => createSplashStyles(theme), [theme]);
 
@@ -107,12 +107,10 @@ function AppShell() {
     [isDark, theme]
   );
 
-  // Respect the device bottom home indicator and give BottomTabItem enough inner
-  // height (24px icon + 14px label + item padding) so labels never clip on iOS/Android/Web.
   const tabBarBottomPadding = Platform.OS === 'web' ? 8 : Math.max(insets.bottom, 8);
   const tabBarHeight = 64 + tabBarBottomPadding;
 
-  if (isBooting) {
+  if (isBooting || !fontsLoaded) {
     return (
       <View style={styles.splashContainer}>
         <StatusBar style={isDark ? 'light' : 'dark'} />
@@ -174,8 +172,8 @@ function AppShell() {
             height: 24,
           },
           tabBarLabelStyle: {
+            fontFamily: fontFamily.medium,
             fontSize: 11,
-            fontWeight: '600',
             lineHeight: 14,
             marginTop: 2,
           },
@@ -194,7 +192,7 @@ function AppShell() {
         <Tab.Screen name="Home" options={{ popToTopOnBlur: true }}>
           {() => <HomeStack onSessionReset={handleSessionReset} />}
         </Tab.Screen>
-        <Tab.Screen name="Manas AI" component={ChatScreen} />
+        <Tab.Screen name="Manas" component={ChatScreen} />
         <Tab.Screen name="Community" component={CommunityScreen} />
         <Tab.Screen name="Therapy" component={TherapyScreen} />
         <Tab.Screen name="Profile" options={{ popToTopOnBlur: true }}>
@@ -240,19 +238,20 @@ function createSplashStyles(theme) {
       backgroundColor: theme.brand.primary,
     },
     splashBrand: {
+      fontFamily: fontFamily.bold,
       fontSize: 34,
-      fontWeight: '700',
       color: theme.brand.primary,
       letterSpacing: -0.5,
     },
     splashText: {
       marginTop: 10,
+      fontFamily: fontFamily.medium,
       fontSize: 15,
       color: theme.text.secondary,
-      fontWeight: '500',
     },
     errorText: {
       marginTop: 16,
+      fontFamily: fontFamily.regular,
       fontSize: 15,
       color: theme.text.secondary,
       textAlign: 'center',
@@ -263,11 +262,11 @@ function createSplashStyles(theme) {
       backgroundColor: theme.brand.primary,
       paddingHorizontal: 24,
       paddingVertical: 14,
-      borderRadius: theme.radius.md,
+      borderRadius: theme.radius.xl,
     },
     retryText: {
+      fontFamily: fontFamily.bold,
       color: theme.text.onPrimary,
-      fontWeight: '700',
       fontSize: 16,
     },
   });

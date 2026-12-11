@@ -7,7 +7,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useTheme } from '../theme';
+import { useTheme, fontFamily } from '../theme';
 import { showAlert } from '../utils/alert';
 import { bumpAnalytics } from '../storage/secureStore';
 
@@ -17,7 +17,7 @@ const ROOMS = [
     name: 'Stress Relief',
     description: 'Share workloads, grounding tips, and win small resets together.',
     members: 128,
-    tone: 'blue',
+    tone: 'aqua',
     moderated: true,
   },
   {
@@ -25,7 +25,7 @@ const ROOMS = [
     name: 'Academic Anxiety',
     description: 'Exams, deadlines, and the pressure spiral — you are not alone.',
     members: 94,
-    tone: 'orange',
+    tone: 'aqua',
     moderated: true,
   },
   {
@@ -33,7 +33,7 @@ const ROOMS = [
     name: 'Sleep Circle',
     description: 'Night owls trading wind-down routines and gentle accountability.',
     members: 61,
-    tone: 'green',
+    tone: 'aqua',
     moderated: true,
   },
   {
@@ -41,7 +41,7 @@ const ROOMS = [
     name: 'Quiet Wins',
     description: 'Celebrate tiny progress. No advice unless asked.',
     members: 210,
-    tone: 'blue',
+    tone: 'aqua',
     moderated: true,
   },
 ];
@@ -53,20 +53,25 @@ export default function CommunityScreen() {
 
   const toneMap = useMemo(
     () => ({
+      aqua: {
+        soft: theme.isDark ? '#0A3A55' : '#E5F6FF',
+        accent: theme.brand.peer,
+        border: theme.border.subtle,
+      },
       blue: {
         soft: theme.brand.primarySoft,
         accent: theme.brand.primary,
-        border: theme.isDark ? theme.colors.blue[700] : theme.colors.blue[200],
+        border: theme.border.subtle,
       },
       orange: {
         soft: theme.brand.accentSoft,
         accent: theme.brand.accent,
-        border: theme.isDark ? theme.colors.orange[700] : theme.colors.orange[200],
+        border: theme.border.subtle,
       },
       green: {
         soft: theme.brand.wellnessSoft,
         accent: theme.brand.wellness,
-        border: theme.isDark ? theme.colors.green[700] : theme.colors.green[200],
+        border: theme.border.subtle,
       },
     }),
     [theme]
@@ -132,14 +137,25 @@ function createStyles(theme) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: theme.background.app },
     header: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 8 },
-    title: { fontSize: 28, fontWeight: '700', color: theme.text.primary, marginBottom: 8 },
-    subtitle: { fontSize: 14, color: theme.text.secondary, lineHeight: 21 },
+    title: {
+      fontFamily: fontFamily.bold,
+      fontSize: 28,
+      letterSpacing: -0.4,
+      color: theme.text.primary,
+      marginBottom: 8,
+    },
+    subtitle: {
+      fontFamily: fontFamily.regular,
+      fontSize: 14,
+      color: theme.text.secondary,
+      lineHeight: 21,
+    },
     list: { padding: 20, paddingTop: 12 },
     card: {
       padding: 18,
       borderRadius: theme.radius.lg,
       marginBottom: 12,
-      borderWidth: 1.5,
+      borderWidth: 1,
     },
     cardTop: {
       flexDirection: 'row',
@@ -148,17 +164,38 @@ function createStyles(theme) {
       marginBottom: 8,
       gap: 8,
     },
-    cardTitle: { fontSize: 17, fontWeight: '700', flex: 1 },
+    cardTitle: {
+      fontFamily: fontFamily.bold,
+      fontSize: 17,
+      flex: 1,
+    },
     modBadge: {
       backgroundColor: theme.background.surface,
       paddingHorizontal: 8,
       paddingVertical: 4,
       borderRadius: theme.radius.full,
     },
-    modText: { fontSize: 11, fontWeight: '700', color: theme.brand.wellness },
-    cardDesc: { fontSize: 14, color: theme.text.secondary, lineHeight: 20, marginBottom: 14 },
+    modText: {
+      fontFamily: fontFamily.bold,
+      fontSize: 11,
+      color: theme.brand.wellness,
+    },
+    cardDesc: {
+      fontFamily: fontFamily.regular,
+      fontSize: 14,
+      color: theme.text.secondary,
+      lineHeight: 20,
+      marginBottom: 14,
+    },
     cardFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    members: { fontSize: 13, color: theme.text.muted, fontWeight: '500' },
-    joinCta: { fontSize: 14, fontWeight: '700' },
+    members: {
+      fontFamily: fontFamily.medium,
+      fontSize: 13,
+      color: theme.text.muted,
+    },
+    joinCta: {
+      fontFamily: fontFamily.bold,
+      fontSize: 14,
+    },
   });
 }
