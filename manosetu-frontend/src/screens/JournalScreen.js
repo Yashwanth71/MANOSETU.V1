@@ -218,7 +218,7 @@ export default function JournalScreen({ navigation, route }) {
       <View style={styles.topBar}>
         <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
           <Ionicons name="chevron-back" size={22} color={theme.brand.primary} />
-          <Text style={styles.backText}>Home</Text>
+          <Text style={styles.backText}>Back</Text>
         </TouchableOpacity>
         <View style={styles.topBarActions}>
           <SosButton compact />

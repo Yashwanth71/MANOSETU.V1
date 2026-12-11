@@ -124,21 +124,31 @@ export default function ChatScreen() {
   };
 
   const openTool = (card) => {
-    navigation.navigate('Home', {
-      screen: 'BreathingPractice',
-      params: { techniqueId: card.techniqueId, minutes: card.minutes },
+    // Stay inside Manas stack so Back returns to the conversation.
+    navigation.navigate('BreathingPractice', {
+      techniqueId: card.techniqueId,
+      minutes: card.minutes,
     });
   };
 
   const offerToolCard = (topicKey) => {
     const card = TOOL_CARDS[topicKey] || TOOL_CARDS.default;
-    append(
-      makeMsg(
-        "When words feel stuck, a short practice can help more than another question.",
-        'ai',
-        { tool: card }
-      )
-    );
+    // Skip if the latest AI turn already offered the same practice.
+    setMessages((prev) => {
+      const lastTool = [...prev].reverse().find((m) => m.tool)?.tool;
+      if (lastTool?.techniqueId === card.techniqueId) {
+        return prev;
+      }
+      return [
+        ...prev,
+        makeMsg(
+          "When words feel stuck, a short practice can help more than another question.",
+          'ai',
+          { tool: card }
+        ),
+      ];
+    });
+    setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 80);
   };
 
   const reflectiveReply = (userText, currentPath, currentTopic) => {
@@ -205,12 +215,11 @@ export default function ChatScreen() {
       if (reply.stuck) {
         const nextStuck = stuckCount + 1;
         setStuckCount(nextStuck);
+        // Only auto-offer on stuck signals — never randomly, or "Offer a tool"
+        // stacks a duplicate card on top of an earlier auto-offer.
         if (nextStuck >= 1) {
-          offerToolCard(opts.topic || topic || 'default');
+          offerToolCard(opts.topic || topic || reply.suggest || 'default');
         }
-      } else if (reply.suggest && Math.random() > 0.55) {
-        // Occasional gentle tool offer — not every turn (avoid script loops)
-        offerToolCard(reply.suggest);
       }
 
       setSending(false);
@@ -240,7 +249,10 @@ export default function ChatScreen() {
       showAlert('Saved to Journal', 'A short stub was added so you do not have to start from scratch.', [
         {
           text: 'Open Journal',
-          onPress: () => navigation.navigate('Home', { screen: 'Journal' }),
+          onPress: () =>
+            navigation.navigate('Home', {
+              screen: 'Journal',
+            }),
         },
         { text: 'Stay here', style: 'cancel' },
       ]);

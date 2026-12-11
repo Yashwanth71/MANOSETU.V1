@@ -22,7 +22,7 @@ import {
 } from '../storage/secureStore';
 import { MOOD_OPTIONS, GOAL_LABELS, getMoodMeta } from '../data/moodOptions';
 import { BREATHING_TECHNIQUES } from '../data/exploreCatalog';
-import { apiClient } from '../services/apiClient';
+import { apiClient, isRemoteApiConfigured } from '../services/apiClient';
 import ScreeningModal from '../components/ScreeningModal';
 import SosButton from '../components/ui/SosButton';
 import MoodOrb from '../components/ui/MoodOrb';
@@ -142,6 +142,7 @@ export default function HomeScreen() {
     // cannot re-open the screening gate (offline timeout was ~3s).
     setShowScreening(false);
     await saveScreeningStatus('true');
+    if (!isRemoteApiConfigured()) return;
     try {
       await apiClient.post(
         '/screen/submit',
