@@ -3,10 +3,10 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   FlatList,
   TouchableOpacity,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { showAlert } from '../utils/alert';
 import { bumpAnalytics } from '../storage/secureStore';
@@ -84,7 +84,7 @@ export default function CommunityScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
         <Text style={styles.title}>Community</Text>
         <Text style={styles.subtitle}>
@@ -131,7 +131,7 @@ export default function CommunityScreen() {
 function createStyles(theme) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: theme.background.app },
-    header: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 8 },
+    header: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 8 },
     title: { fontSize: 28, fontWeight: '700', color: theme.text.primary, marginBottom: 8 },
     subtitle: { fontSize: 14, color: theme.text.secondary, lineHeight: 21 },
     list: { padding: 20, paddingTop: 12 },

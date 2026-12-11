@@ -114,6 +114,7 @@ export function createTheme(mode = 'light') {
     },
     chart: {
       great: colors.green[isDark ? 400 : 500],
+      calm: colors.green[isDark ? 300 : 400],
       okay: colors.blue[isDark ? 400 : 500],
       low: colors.orange[isDark ? 400 : 500],
       rough: colors.orange[isDark ? 600 : 700],
