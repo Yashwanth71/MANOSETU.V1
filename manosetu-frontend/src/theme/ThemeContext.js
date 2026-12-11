@@ -1,11 +1,19 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import {
+  useFonts,
+  PlusJakartaSans_400Regular,
+  PlusJakartaSans_500Medium,
+  PlusJakartaSans_700Bold,
+} from '@expo-google-fonts/plus-jakarta-sans';
 import { createTheme } from './colors';
+import { createTypography } from './typography';
 import { getThemeMode, saveThemeMode } from '../storage/secureStore';
 
 const ThemeContext = createContext({
   theme: createTheme('light'),
   mode: 'light',
   isDark: false,
+  fontsLoaded: false,
   setMode: () => {},
   toggleDark: () => {},
 });
@@ -13,6 +21,12 @@ const ThemeContext = createContext({
 export function ThemeProvider({ children }) {
   const [mode, setModeState] = useState('light');
   const [ready, setReady] = useState(false);
+
+  const [fontsLoaded] = useFonts({
+    PlusJakartaSans_400Regular,
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_700Bold,
+  });
 
   useEffect(() => {
     let mounted = true;
@@ -38,18 +52,25 @@ export function ThemeProvider({ children }) {
     await setMode(mode === 'dark' ? 'light' : 'dark');
   }, [mode, setMode]);
 
-  const theme = useMemo(() => createTheme(mode), [mode]);
+  const theme = useMemo(() => {
+    const base = createTheme(mode);
+    return {
+      ...base,
+      typography: createTypography(base),
+    };
+  }, [mode]);
 
   const value = useMemo(
     () => ({
       theme,
       mode,
       isDark: mode === 'dark',
+      fontsLoaded,
       setMode,
       toggleDark,
       ready,
     }),
-    [theme, mode, setMode, toggleDark, ready]
+    [theme, mode, fontsLoaded, setMode, toggleDark, ready]
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

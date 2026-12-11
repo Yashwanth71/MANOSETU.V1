@@ -8,27 +8,37 @@ import {
   ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useTheme } from '../theme';
+import { useTheme, fontFamily } from '../theme';
 import { saveOnboardingStatus, saveGoals, saveNickname } from '../storage/secureStore';
+import PrimaryButton from '../components/ui/PrimaryButton';
+import BreathingSession from '../components/BreathingSession';
+import { BREATHING_TECHNIQUES } from '../data/exploreCatalog';
 
+/**
+ * Onboarding ≤3 steps: brand → nickname → goals.
+ * Optional 60s breath is a peak-end micro-win, not a gate.
+ */
 export default function OnboardingScreen({ onComplete }) {
   const { theme } = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const [step, setStep] = useState(0);
   const [nickname, setNickname] = useState('');
   const [selectedGoals, setSelectedGoals] = useState([]);
+  const [showBreath, setShowBreath] = useState(false);
 
   const goals = useMemo(
     () => [
-      { id: 'stress', label: 'Ease stress', color: theme.colors.blue[500], soft: theme.brand.primarySoft },
-      { id: 'anxiety', label: 'Calm anxiety', color: theme.colors.green[500], soft: theme.brand.wellnessSoft },
-      { id: 'sleep', label: 'Sleep better', color: theme.isDark ? theme.colors.blue[300] : theme.colors.blue[700], soft: theme.isDark ? theme.colors.blue[800] : theme.colors.blue[100] },
-      { id: 'mood', label: 'Lift my mood', color: theme.colors.orange[500], soft: theme.brand.accentSoft },
-      { id: 'focus', label: 'Stay focused', color: theme.colors.green[600], soft: theme.isDark ? theme.colors.green[800] : theme.colors.green[100] },
-      { id: 'talk', label: 'Talk it out', color: theme.colors.orange[600], soft: theme.isDark ? theme.colors.orange[800] : theme.colors.orange[100] },
+      { id: 'stress', label: 'Ease stress', color: theme.brand.primary, soft: theme.brand.primarySoft },
+      { id: 'anxiety', label: 'Calm anxiety', color: theme.brand.wellness, soft: theme.brand.wellnessSoft },
+      { id: 'sleep', label: 'Sleep better', color: theme.brand.therapy, soft: theme.isDark ? '#2A1848' : '#F0E8FF' },
+      { id: 'mood', label: 'Lift my mood', color: theme.brand.accent, soft: theme.brand.accentSoft },
+      { id: 'focus', label: 'Stay focused', color: theme.brand.peer, soft: theme.isDark ? '#0A3A55' : '#E5F6FF' },
+      { id: 'talk', label: 'Talk it out', color: theme.brand.companion, soft: theme.brand.companionSoft },
     ],
     [theme]
   );
+
+  const gentle = BREATHING_TECHNIQUES.find((t) => t.id === 'gentle') || BREATHING_TECHNIQUES[0];
 
   const toggleGoal = (id) => {
     setSelectedGoals((prev) =>
@@ -43,6 +53,30 @@ export default function OnboardingScreen({ onComplete }) {
     await saveOnboardingStatus('true');
     onComplete({ nickname: name, goals: selectedGoals });
   };
+
+  if (showBreath) {
+    return (
+      <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+        <View style={styles.breathBody}>
+          <Text style={styles.eyebrow}>Optional micro-win</Text>
+          <Text style={styles.headline}>60 seconds of calm</Text>
+          <Text style={styles.subcopy}>
+            A peak-end gift — skip anytime. Your space is already ready.
+          </Text>
+          <View style={styles.breathCard}>
+            <BreathingSession
+              technique={gentle}
+              minutes={1}
+              onComplete={finish}
+            />
+          </View>
+          <TouchableOpacity onPress={finish} style={styles.skipWrap}>
+            <Text style={styles.skip}>Skip and enter My Space</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
@@ -67,16 +101,15 @@ export default function OnboardingScreen({ onComplete }) {
             </View>
           </View>
           <Text style={styles.brand}>ManoSetu</Text>
-          <Text style={styles.headline}>A bridge to a calmer mind</Text>
+          <Text style={styles.headline}>A warm bridge to a calmer mind</Text>
           <Text style={styles.subcopy}>
-            Private, judgement-free support — talk with Manas AI, join community rooms, or book a therapist when you are ready.
+            Cream canvas, one confident blue action, and care that stays student-paced — talk with
+            Manas, explore tools, or book a therapist when you are ready.
           </Text>
           <View style={styles.privacyChip}>
             <Text style={styles.privacyText}>Anonymous by default · No login required</Text>
           </View>
-          <TouchableOpacity style={styles.primaryBtn} onPress={() => setStep(1)} activeOpacity={0.85}>
-            <Text style={styles.primaryBtnText}>Begin gently</Text>
-          </TouchableOpacity>
+          <PrimaryButton label="Begin gently" onPress={() => setStep(1)} />
         </View>
       )}
 
@@ -94,10 +127,8 @@ export default function OnboardingScreen({ onComplete }) {
             maxLength={24}
             autoFocus
           />
-          <TouchableOpacity style={styles.primaryBtn} onPress={() => setStep(2)} activeOpacity={0.85}>
-            <Text style={styles.primaryBtnText}>Continue</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => setStep(2)}>
+          <PrimaryButton label="Continue" onPress={() => setStep(2)} />
+          <TouchableOpacity onPress={() => setStep(2)} style={styles.skipWrap}>
             <Text style={styles.skip}>Skip for now</Text>
           </TouchableOpacity>
         </View>
@@ -130,15 +161,16 @@ export default function OnboardingScreen({ onComplete }) {
               );
             })}
           </View>
-          <TouchableOpacity
-            style={[styles.primaryBtn, selectedGoals.length === 0 && styles.primaryBtnMuted]}
+          <PrimaryButton
+            label={selectedGoals.length ? 'See my space' : 'Continue without goals'}
             onPress={finish}
-            activeOpacity={0.85}
-          >
-            <Text style={styles.primaryBtnText}>
-              {selectedGoals.length ? 'See my space' : 'Continue without goals'}
-            </Text>
-          </TouchableOpacity>
+            style={{ marginBottom: 12 }}
+          />
+          <PrimaryButton
+            label="Optional: 60s breath first"
+            onPress={() => setShowBreath(true)}
+            variant="ghost"
+          />
         </ScrollView>
       )}
     </SafeAreaView>
@@ -169,6 +201,21 @@ function createStyles(theme) {
       paddingTop: 40,
       paddingBottom: 32,
     },
+    breathBody: {
+      flex: 1,
+      paddingHorizontal: 24,
+      paddingTop: 32,
+      paddingBottom: 24,
+    },
+    breathCard: {
+      backgroundColor: theme.background.surface,
+      borderRadius: theme.radius.lg,
+      borderWidth: 1,
+      borderColor: theme.border.subtle,
+      padding: 16,
+      marginTop: 8,
+      marginBottom: 16,
+    },
     brandMark: { alignItems: 'center', marginBottom: 20 },
     brandOrbOuter: {
       width: 88,
@@ -185,101 +232,87 @@ function createStyles(theme) {
       backgroundColor: theme.brand.primary,
     },
     brand: {
+      fontFamily: fontFamily.bold,
       fontSize: 36,
-      fontWeight: '700',
       color: theme.brand.primary,
       textAlign: 'center',
       letterSpacing: -0.5,
       marginBottom: 12,
     },
     eyebrow: {
+      fontFamily: fontFamily.bold,
       fontSize: 12,
-      fontWeight: '700',
       letterSpacing: 1.2,
       textTransform: 'uppercase',
       color: theme.brand.accent,
-      marginBottom: 8,
+      marginBottom: 10,
     },
     headline: {
+      fontFamily: fontFamily.bold,
       fontSize: 28,
-      fontWeight: '700',
+      letterSpacing: -0.4,
       color: theme.text.primary,
-      lineHeight: 34,
-      marginBottom: 12,
+      marginBottom: 10,
+      textAlign: 'center',
     },
     subcopy: {
-      fontSize: 16,
+      fontFamily: fontFamily.regular,
+      fontSize: 15,
+      lineHeight: 22,
       color: theme.text.secondary,
-      lineHeight: 24,
-      marginBottom: 28,
+      textAlign: 'center',
+      marginBottom: 24,
     },
     privacyChip: {
       alignSelf: 'center',
       backgroundColor: theme.brand.wellnessSoft,
+      borderRadius: theme.radius.full,
       paddingHorizontal: 14,
       paddingVertical: 8,
-      borderRadius: theme.radius.full,
-      marginBottom: 32,
+      marginBottom: 28,
       borderWidth: 1,
-      borderColor: theme.isDark ? theme.colors.green[700] : theme.colors.green[200],
+      borderColor: theme.border.subtle,
     },
     privacyText: {
-      fontSize: 13,
+      fontFamily: fontFamily.medium,
+      fontSize: 12,
       color: theme.brand.wellness,
-      fontWeight: '600',
     },
     input: {
       backgroundColor: theme.background.surface,
-      borderWidth: 1.5,
+      borderWidth: 1,
       borderColor: theme.border.subtle,
-      borderRadius: theme.radius.lg,
-      paddingHorizontal: 18,
-      paddingVertical: 16,
-      fontSize: 17,
+      borderRadius: theme.radius.md,
+      paddingHorizontal: 16,
+      paddingVertical: 14,
+      fontFamily: fontFamily.medium,
+      fontSize: 16,
       color: theme.text.primary,
-      marginBottom: 24,
+      marginBottom: 20,
     },
-    goalGrid: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: 12,
-      marginBottom: 28,
+    skipWrap: { marginTop: 16, alignItems: 'center' },
+    skip: {
+      fontFamily: fontFamily.bold,
+      fontSize: 14,
+      color: theme.text.muted,
     },
+    goalGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 24 },
     goalCard: {
-      width: '47%',
+      width: '47.5%',
+      borderRadius: theme.radius.md,
+      borderWidth: 1.5,
+      paddingVertical: 14,
+      paddingHorizontal: 12,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 10,
-      paddingVertical: 16,
-      paddingHorizontal: 14,
-      borderRadius: theme.radius.md,
-      borderWidth: 1.5,
     },
     goalDot: { width: 10, height: 10, borderRadius: 5 },
     goalLabel: {
-      fontSize: 15,
-      fontWeight: '600',
+      fontFamily: fontFamily.bold,
+      fontSize: 14,
       color: theme.text.primary,
       flexShrink: 1,
-    },
-    primaryBtn: {
-      backgroundColor: theme.brand.primary,
-      paddingVertical: 16,
-      borderRadius: theme.radius.lg,
-      alignItems: 'center',
-    },
-    primaryBtnMuted: { backgroundColor: theme.colors.blue[400] },
-    primaryBtnText: {
-      color: theme.text.onPrimary,
-      fontSize: 17,
-      fontWeight: '700',
-    },
-    skip: {
-      textAlign: 'center',
-      marginTop: 18,
-      color: theme.text.muted,
-      fontSize: 15,
-      fontWeight: '500',
     },
   });
 }
