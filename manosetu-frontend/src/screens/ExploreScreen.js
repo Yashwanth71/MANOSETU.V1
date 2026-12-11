@@ -3,12 +3,12 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   TouchableOpacity,
   ScrollView,
   Modal,
   TextInput,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme';
 import {
@@ -95,7 +95,7 @@ export default function ExploreScreen({ navigation }) {
   );
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.topBar}>
         <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()} accessibilityLabel="Back">
           <Ionicons name="chevron-back" size={22} color={theme.brand.primary} />
@@ -120,7 +120,12 @@ export default function ExploreScreen({ navigation }) {
         />
 
         <Text style={styles.needLabel}>How do you want to feel?</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.needRow}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.horizontalScroll}
+          contentContainerStyle={styles.needRow}
+        >
           <TouchableOpacity
             style={[styles.needChip, !need && styles.needChipActive]}
             onPress={() => setNeed(null)}
@@ -285,7 +290,7 @@ export default function ExploreScreen({ navigation }) {
         presentationStyle="pageSheet"
         onRequestClose={() => setDetail(null)}
       >
-        <SafeAreaView style={styles.modal}>
+        <SafeAreaView style={styles.modal} edges={['top', 'bottom']}>
           {detail ? (
             <ScrollView contentContainerStyle={styles.modalContent} showsVerticalScrollIndicator={false}>
               <Text style={styles.modalMeta}>
@@ -305,6 +310,18 @@ export default function ExploreScreen({ navigation }) {
                     </View>
                   ))}
                 </View>
+              ) : null}
+              {detail.kind === 'Write' ? (
+                <TouchableOpacity
+                  style={[styles.modalBtn, { backgroundColor: theme.brand.accent, marginBottom: 10 }]}
+                  onPress={() => {
+                    const promptText = detail.body || detail.title;
+                    setDetail(null);
+                    navigation.navigate('Journal', { openComposer: true, prompt: promptText });
+                  }}
+                >
+                  <Text style={styles.modalBtnText}>Write in Journal</Text>
+                </TouchableOpacity>
               ) : null}
               <TouchableOpacity style={styles.modalBtn} onPress={() => setDetail(null)}>
                 <Text style={styles.modalBtnText}>Back to Explore</Text>
@@ -353,7 +370,8 @@ function createStyles(theme) {
       color: theme.text.muted,
       marginBottom: 10,
     },
-    needRow: { gap: 8, paddingBottom: 8, marginBottom: 18 },
+    horizontalScroll: { flexGrow: 0, flexShrink: 0 },
+    needRow: { gap: 8, paddingBottom: 8, marginBottom: 18, alignItems: 'center' },
     needChip: {
       paddingHorizontal: 14,
       paddingVertical: 10,

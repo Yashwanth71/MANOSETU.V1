@@ -3,35 +3,27 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   ActivityIndicator,
   ScrollView,
   TouchableOpacity,
   RefreshControl,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { Ionicons } from '@expo/vector-icons';
 import {
   getUserId,
   getScreeningStatus,
   saveScreeningStatus,
   getNickname,
   getGoals,
-  getTodayMood,
-  saveTodayMood,
-  bumpAnalytics,
+  getTodayMoodEntry,
+  getJournalEntries,
 } from '../storage/secureStore';
+import { MOOD_OPTIONS, GOAL_LABELS, getMoodMeta } from '../data/moodOptions';
 import { apiClient } from '../services/apiClient';
 import ScreeningModal from '../components/ScreeningModal';
 import { useTheme } from '../theme';
-
-const GOAL_LABELS = {
-  stress: 'Ease stress',
-  anxiety: 'Calm anxiety',
-  sleep: 'Sleep better',
-  mood: 'Lift mood',
-  focus: 'Stay focused',
-  talk: 'Talk it out',
-};
 
 function greetingForHour() {
   const h = new Date().getHours();
@@ -40,20 +32,15 @@ function greetingForHour() {
   return 'Good evening';
 }
 
+function formatTime(iso) {
+  if (!iso) return '';
+  return new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+}
+
 export default function HomeScreen() {
   const navigation = useNavigation();
   const { theme } = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
-
-  const moods = useMemo(
-    () => [
-      { id: 'great', label: 'Great', color: theme.chart.great },
-      { id: 'okay', label: 'Okay', color: theme.chart.okay },
-      { id: 'low', label: 'Low', color: theme.chart.low },
-      { id: 'rough', label: 'Rough', color: theme.chart.rough },
-    ],
-    [theme]
-  );
 
   const quickActions = useMemo(
     () => [
@@ -61,14 +48,25 @@ export default function HomeScreen() {
         id: 'chat',
         title: 'Talk to Manas',
         subtitle: 'AI companion, always here',
+        icon: 'chatbubbles-outline',
         target: { type: 'tab', name: 'Manas AI' },
         tint: theme.brand.primarySoft,
         accent: theme.brand.primary,
       },
       {
+        id: 'journal',
+        title: 'Write in Journal',
+        subtitle: 'Private reflections & prompts',
+        icon: 'book-outline',
+        target: { type: 'stack', name: 'Journal' },
+        tint: theme.brand.accentSoft,
+        accent: theme.brand.accent,
+      },
+      {
         id: 'community',
         title: 'Join a room',
         subtitle: 'Peer support, moderated',
+        icon: 'people-outline',
         target: { type: 'tab', name: 'Community' },
         tint: theme.brand.wellnessSoft,
         accent: theme.brand.wellness,
@@ -77,6 +75,7 @@ export default function HomeScreen() {
         id: 'explore',
         title: 'Explore practices',
         subtitle: 'Breathing, reads, grounding',
+        icon: 'leaf-outline',
         target: { type: 'stack', name: 'Explore' },
         tint: theme.brand.primarySoft,
         accent: theme.brand.primary,
@@ -85,6 +84,7 @@ export default function HomeScreen() {
         id: 'therapy',
         title: 'Book therapy',
         subtitle: 'Licensed professionals',
+        icon: 'heart-outline',
         target: { type: 'tab', name: 'Therapy' },
         tint: theme.brand.accentSoft,
         accent: theme.brand.accent,
@@ -106,20 +106,25 @@ export default function HomeScreen() {
   const [userId, setUserId] = useState(null);
   const [nickname, setNickname] = useState('Friend');
   const [goals, setGoals] = useState([]);
-  const [mood, setMood] = useState(null);
+  const [todayEntry, setTodayEntry] = useState(null);
+  const [journalCount, setJournalCount] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
-    const id = await getUserId();
-    const isScreened = await getScreeningStatus();
-    const name = await getNickname();
-    const savedGoals = await getGoals();
-    const todayMood = await getTodayMood();
+    const [id, isScreened, name, savedGoals, moodEntry, journalEntries] = await Promise.all([
+      getUserId(),
+      getScreeningStatus(),
+      getNickname(),
+      getGoals(),
+      getTodayMoodEntry(),
+      getJournalEntries(),
+    ]);
 
     setUserId(id);
     setNickname(name || 'Friend');
     setGoals(savedGoals || []);
-    setMood(todayMood);
+    setTodayEntry(moodEntry);
+    setJournalCount(journalEntries.length);
 
     if (isScreened !== 'true') {
       setShowScreening(true);
@@ -133,28 +138,27 @@ export default function HomeScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      getTodayMood().then(setMood);
-    }, [])
+      load();
+    }, [load])
   );
 
   const handleScreeningComplete = async (answers) => {
     setShowScreening(false);
     try {
-      await apiClient.post('/submit', {
-        user_id: userId,
-        answers,
-      });
-    } catch (error) {
-      console.error('Critical Assessment Submission Error:', error);
+      await apiClient.post(
+        '/screen/submit',
+        {
+          user_id: userId || 'local-guest',
+          instrument_type: 'PHQ2',
+          responses: answers,
+        },
+        { timeout: 3000, _silent: true }
+      );
+    } catch {
+      // Offline / local-first fallback — save screening locally without blocking UI
     } finally {
       await saveScreeningStatus('true');
-      await bumpAnalytics('checkIns');
     }
-  };
-
-  const onPickMood = async (id) => {
-    setMood(id);
-    await saveTodayMood(id);
   };
 
   const onRefresh = async () => {
@@ -171,41 +175,138 @@ export default function HomeScreen() {
     );
   }
 
+  const todayMoodMeta = todayEntry ? getMoodMeta(todayEntry.mood) : null;
+  const todayMoodColor = todayEntry
+    ? theme.chart[todayEntry.mood] || theme.brand.primary
+    : theme.brand.primary;
+
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <ScreeningModal visible={showScreening} onComplete={handleScreeningComplete} />
 
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.brand.primary} />
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={theme.brand.primary}
+          />
         }
       >
-        <View style={styles.hero}>
-          <Text style={styles.greeting}>{greetingForHour()},</Text>
-          <Text style={styles.name}>{nickname}</Text>
-          <Text style={styles.heroSub}>Your ManoSetu space is ready whenever you are.</Text>
+        <View style={styles.heroRow}>
+          <View style={styles.heroCopy}>
+            <Text style={styles.greeting}>{greetingForHour()},</Text>
+            <Text style={styles.name}>{nickname}</Text>
+            <Text style={styles.heroSub}>Your ManoSetu space is ready whenever you are.</Text>
+          </View>
+          <TouchableOpacity
+            style={styles.settingsBtn}
+            onPress={() => navigation.navigate('Settings')}
+            accessibilityLabel="Open Settings"
+          >
+            <Ionicons name="settings-outline" size={22} color={theme.text.primary} />
+          </TouchableOpacity>
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>How are you feeling?</Text>
+          <View style={styles.sectionHeaderRow}>
+            <Text style={styles.sectionTitle}>Daily mood check-in</Text>
+            <TouchableOpacity onPress={() => navigation.navigate('MoodCheckIn')}>
+              <Text style={styles.sectionLink}>
+                {todayEntry ? 'Log again →' : 'Full check-in →'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {todayEntry && todayMoodMeta ? (
+            <View style={[styles.todayCard, { borderColor: `${todayMoodColor}55` }]}>
+              <View style={styles.todayTop}>
+                <View style={[styles.todayIcon, { backgroundColor: `${todayMoodColor}20` }]}>
+                  <Ionicons name={todayMoodMeta.activeIcon} size={24} color={todayMoodColor} />
+                </View>
+                <View style={styles.todayCopy}>
+                  <Text style={styles.todayTitle}>
+                    Feeling <Text style={{ color: todayMoodColor }}>{todayMoodMeta.label}</Text>
+                  </Text>
+                  <Text style={styles.todayMeta}>
+                    Logged at {formatTime(todayEntry.timestamp)}
+                    {todayEntry.intensity ? ` · Intensity ${todayEntry.intensity}/5` : ''}
+                  </Text>
+                </View>
+              </View>
+
+              {todayEntry.emotions?.length > 0 && (
+                <View style={styles.todayEmotions}>
+                  {todayEntry.emotions.slice(0, 4).map((e) => (
+                    <View key={e} style={styles.emotionTag}>
+                      <Text style={styles.emotionTagText}>{e}</Text>
+                    </View>
+                  ))}
+                </View>
+              )}
+
+              {todayEntry.note ? (
+                <Text style={styles.todayNote} numberOfLines={2}>
+                  “{todayEntry.note}”
+                </Text>
+              ) : null}
+
+              <View style={styles.todayActions}>
+                <TouchableOpacity
+                  style={styles.todayActionBtn}
+                  onPress={() => navigation.navigate('MoodCheckIn')}
+                >
+                  <Ionicons name="add-circle-outline" size={16} color={theme.brand.primary} />
+                  <Text style={styles.todayActionText}>Update mood</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.todayActionBtn}
+                  onPress={() =>
+                    navigation.navigate('Journal', {
+                      openComposer: true,
+                      initialMood: todayEntry.mood,
+                    })
+                  }
+                >
+                  <Ionicons name="create-outline" size={16} color={theme.brand.accent} />
+                  <Text style={[styles.todayActionText, { color: theme.brand.accent }]}>
+                    Add journal note
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ) : null}
+
           <View style={styles.moodRow}>
-            {moods.map((m) => {
-              const active = mood === m.id;
+            {MOOD_OPTIONS.map((m) => {
+              const active = todayEntry?.mood === m.id;
+              const mColor = theme.chart[m.id] || theme.brand.primary;
               return (
                 <TouchableOpacity
                   key={m.id}
-                  style={[styles.moodChip, active && { backgroundColor: m.color, borderColor: m.color }]}
-                  onPress={() => onPickMood(m.id)}
+                  style={[
+                    styles.moodChip,
+                    active && { backgroundColor: mColor, borderColor: mColor },
+                  ]}
+                  onPress={() => navigation.navigate('MoodCheckIn', { initialMood: m.id })}
                   activeOpacity={0.85}
                 >
-                  <Text style={[styles.moodLabel, active && styles.moodLabelActive]}>{m.label}</Text>
+                  <Ionicons
+                    name={active ? m.activeIcon : m.icon}
+                    size={16}
+                    color={active ? theme.text.onPrimary : mColor}
+                  />
+                  <Text style={[styles.moodLabel, active && styles.moodLabelActive]}>
+                    {m.label}
+                  </Text>
                 </TouchableOpacity>
               );
             })}
           </View>
-          {mood === 'rough' || mood === 'low' ? (
+
+          {todayEntry?.mood === 'rough' || todayEntry?.mood === 'low' ? (
             <TouchableOpacity
               style={styles.softPrompt}
               onPress={() => navigation.getParent()?.navigate('Manas AI')}
@@ -225,18 +326,33 @@ export default function HomeScreen() {
               activeOpacity={0.88}
             >
               <View style={[styles.actionAccent, { backgroundColor: action.accent }]} />
+              <Ionicons
+                name={action.icon}
+                size={20}
+                color={action.accent}
+                style={styles.actionIcon}
+              />
               <View style={styles.actionCopy}>
                 <Text style={[styles.actionTitle, { color: action.accent }]}>{action.title}</Text>
-                <Text style={styles.actionSub}>{action.subtitle}</Text>
+                <Text style={styles.actionSub}>
+                  {action.id === 'journal' && journalCount > 0
+                    ? `${journalCount} saved ${journalCount === 1 ? 'reflection' : 'reflections'}`
+                    : action.subtitle}
+                </Text>
               </View>
-              <Text style={[styles.actionChevron, { color: action.accent }]}>›</Text>
+              <Ionicons name="chevron-forward" size={18} color={action.accent} />
             </TouchableOpacity>
           ))}
         </View>
 
         {goals.length > 0 && (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Focusing on</Text>
+            <View style={styles.sectionHeaderRow}>
+              <Text style={styles.sectionTitle}>Focusing on</Text>
+              <TouchableOpacity onPress={() => navigation.navigate('Settings')}>
+                <Text style={styles.sectionLink}>Edit</Text>
+              </TouchableOpacity>
+            </View>
             <View style={styles.goalWrap}>
               {goals.map((g) => (
                 <View key={g} style={styles.goalPill}>
@@ -250,7 +366,8 @@ export default function HomeScreen() {
         <View style={styles.crisisCard}>
           <Text style={styles.crisisTitle}>Need urgent help?</Text>
           <Text style={styles.crisisBody}>
-            If you are in crisis, reach local emergency services or a trusted helpline. ManoSetu is support — not emergency care.
+            If you are in crisis, reach local emergency services or a trusted helpline. ManoSetu is
+            support — not emergency care.
           </Text>
         </View>
       </ScrollView>
@@ -261,40 +378,128 @@ export default function HomeScreen() {
 function createStyles(theme) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: theme.background.app },
-    center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: theme.background.app },
-    content: { padding: 20, paddingBottom: 40 },
-    hero: { marginBottom: 28, marginTop: 8 },
+    center: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      backgroundColor: theme.background.app,
+    },
+    content: { padding: 20, paddingBottom: 32 },
+    heroRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      justifyContent: 'space-between',
+      marginBottom: 24,
+      marginTop: 4,
+      gap: 12,
+    },
+    heroCopy: { flex: 1 },
+    settingsBtn: {
+      width: 42,
+      height: 42,
+      borderRadius: 21,
+      backgroundColor: theme.background.surface,
+      borderWidth: 1,
+      borderColor: theme.border.subtle,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     greeting: { fontSize: 16, color: theme.text.secondary, fontWeight: '500' },
     name: {
-      fontSize: 32,
+      fontSize: 30,
       fontWeight: '700',
       color: theme.brand.primary,
       letterSpacing: -0.5,
-      marginBottom: 8,
+      marginBottom: 6,
     },
-    heroSub: { fontSize: 15, color: theme.text.secondary, lineHeight: 22 },
-    section: { marginBottom: 28 },
+    heroSub: { fontSize: 14, color: theme.text.secondary, lineHeight: 20 },
+    section: { marginBottom: 26 },
+    sectionHeaderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 12,
+    },
     sectionTitle: {
-      fontSize: 13,
+      fontSize: 12,
       fontWeight: '700',
       letterSpacing: 1,
       textTransform: 'uppercase',
       color: theme.text.muted,
+      marginBottom: 0,
+    },
+    sectionLink: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: theme.brand.primary,
+    },
+    todayCard: {
+      backgroundColor: theme.background.surface,
+      borderRadius: theme.radius.lg,
+      padding: 14,
+      borderWidth: 1.5,
       marginBottom: 12,
     },
-    moodRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+    todayTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    todayIcon: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    todayCopy: { flex: 1 },
+    todayTitle: { fontSize: 16, fontWeight: '700', color: theme.text.primary },
+    todayMeta: { fontSize: 12, color: theme.text.muted, marginTop: 2 },
+    todayEmotions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
+    emotionTag: {
+      backgroundColor: theme.background.app,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: theme.radius.full,
+      borderWidth: 1,
+      borderColor: theme.border.subtle,
+    },
+    emotionTagText: { fontSize: 12, fontWeight: '600', color: theme.text.secondary },
+    todayNote: {
+      fontSize: 13,
+      color: theme.text.secondary,
+      fontStyle: 'italic',
+      lineHeight: 19,
+      marginTop: 10,
+    },
+    todayActions: {
+      flexDirection: 'row',
+      gap: 10,
+      marginTop: 12,
+      paddingTop: 10,
+      borderTopWidth: 1,
+      borderTopColor: theme.border.subtle,
+    },
+    todayActionBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      paddingVertical: 4,
+      paddingRight: 8,
+    },
+    todayActionText: { fontSize: 13, fontWeight: '700', color: theme.brand.primary },
+    moodRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     moodChip: {
-      paddingVertical: 12,
-      paddingHorizontal: 16,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingVertical: 10,
+      paddingHorizontal: 14,
       borderRadius: theme.radius.full,
       backgroundColor: theme.background.surface,
       borderWidth: 1.5,
       borderColor: theme.border.subtle,
     },
-    moodLabel: { fontSize: 14, fontWeight: '600', color: theme.text.primary },
+    moodLabel: { fontSize: 13, fontWeight: '600', color: theme.text.primary },
     moodLabelActive: { color: theme.text.onPrimary },
     softPrompt: {
-      marginTop: 14,
+      marginTop: 12,
       padding: 14,
       backgroundColor: theme.brand.accentSoft,
       borderRadius: theme.radius.md,
@@ -306,16 +511,17 @@ function createStyles(theme) {
       flexDirection: 'row',
       alignItems: 'center',
       borderRadius: theme.radius.lg,
-      paddingVertical: 16,
+      paddingVertical: 15,
       paddingHorizontal: 14,
       marginBottom: 10,
+      marginTop: 2,
       overflow: 'hidden',
     },
-    actionAccent: { width: 4, height: 36, borderRadius: 2, marginRight: 14 },
+    actionAccent: { width: 4, height: 34, borderRadius: 2, marginRight: 12 },
+    actionIcon: { marginRight: 10 },
     actionCopy: { flex: 1 },
-    actionTitle: { fontSize: 16, fontWeight: '700', marginBottom: 2 },
+    actionTitle: { fontSize: 15, fontWeight: '700', marginBottom: 2 },
     actionSub: { fontSize: 13, color: theme.text.secondary },
-    actionChevron: { fontSize: 28, fontWeight: '300', paddingLeft: 8 },
     goalWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     goalPill: {
       backgroundColor: theme.brand.wellnessSoft,
