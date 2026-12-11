@@ -3,11 +3,11 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   FlatList,
   TouchableOpacity,
   ScrollView,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { showAlert } from '../utils/alert';
 import { bumpAnalytics } from '../storage/secureStore';
@@ -81,7 +81,7 @@ export default function TherapyScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
         <Text style={styles.title}>Therapy</Text>
         <Text style={styles.subtitle}>
@@ -89,7 +89,12 @@ export default function TherapyScreen() {
         </Text>
       </View>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.filtersScroll}
+        contentContainerStyle={styles.filters}
+      >
         {FILTERS.map((f) => {
           const active = filter === f;
           return (
@@ -97,6 +102,7 @@ export default function TherapyScreen() {
               key={f}
               style={[styles.filterChip, active && styles.filterChipActive]}
               onPress={() => setFilter(f)}
+              activeOpacity={0.85}
             >
               <Text style={[styles.filterText, active && styles.filterTextActive]}>{f}</Text>
             </TouchableOpacity>
@@ -108,7 +114,10 @@ export default function TherapyScreen() {
         data={data}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
-        ListEmptyComponent={<Text style={styles.empty}>No therapists match this focus yet. Try All.</Text>}
+        showsVerticalScrollIndicator={false}
+        ListEmptyComponent={
+          <Text style={styles.empty}>No therapists match this focus yet. Try All.</Text>
+        }
         renderItem={({ item }) => (
           <View style={styles.card}>
             <View style={styles.cardHeader}>
@@ -145,7 +154,11 @@ export default function TherapyScreen() {
                 <Text style={styles.slotValue}>{item.nextSlot}</Text>
                 <Text style={styles.fee}>{item.fee} / session</Text>
               </View>
-              <TouchableOpacity style={styles.button} onPress={() => book(item)} activeOpacity={0.85}>
+              <TouchableOpacity
+                style={styles.button}
+                onPress={() => book(item)}
+                activeOpacity={0.85}
+              >
                 <Text style={styles.buttonText}>Book</Text>
               </TouchableOpacity>
             </View>
@@ -159,24 +172,31 @@ export default function TherapyScreen() {
 function createStyles(theme) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: theme.background.app },
-    header: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 4 },
-    title: { fontSize: 28, fontWeight: '700', color: theme.text.primary, marginBottom: 8 },
+    header: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 4 },
+    title: { fontSize: 28, fontWeight: '700', color: theme.text.primary, marginBottom: 6 },
     subtitle: { fontSize: 14, color: theme.text.secondary, lineHeight: 21 },
-    filters: { paddingHorizontal: 20, paddingVertical: 14, gap: 8 },
+    filtersScroll: { flexGrow: 0, flexShrink: 0 },
+    filters: {
+      paddingHorizontal: 20,
+      paddingVertical: 12,
+      gap: 8,
+      alignItems: 'center',
+    },
     filterChip: {
-      paddingHorizontal: 14,
-      paddingVertical: 8,
+      paddingHorizontal: 15,
+      paddingVertical: 9,
       borderRadius: theme.radius.full,
       backgroundColor: theme.background.surface,
       borderWidth: 1,
       borderColor: theme.border.subtle,
-      marginRight: 8,
+      justifyContent: 'center',
+      alignItems: 'center',
     },
     filterChipActive: {
       backgroundColor: theme.brand.primary,
       borderColor: theme.brand.primary,
     },
-    filterText: { fontSize: 13, fontWeight: '600', color: theme.text.secondary },
+    filterText: { fontSize: 13, lineHeight: 18, fontWeight: '600', color: theme.text.secondary },
     filterTextActive: {
       color: theme.text.onPrimary,
     },

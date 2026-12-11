@@ -3,11 +3,11 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   TouchableOpacity,
   TextInput,
   ScrollView,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { saveOnboardingStatus, saveGoals, saveNickname } from '../storage/secureStore';
 
@@ -45,7 +45,7 @@ export default function OnboardingScreen({ onComplete }) {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <View style={styles.progressRow}>
         {[0, 1, 2].map((i) => (
           <View

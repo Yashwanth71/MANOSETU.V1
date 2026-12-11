@@ -3,10 +3,10 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   TouchableOpacity,
   ScrollView,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme';
 import BreathingSession from '../components/BreathingSession';
@@ -27,7 +27,7 @@ export default function BreathingPracticeScreen({ navigation, route }) {
     BREATHING_TECHNIQUES.find((t) => t.id === techniqueId) || BREATHING_TECHNIQUES[0];
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.topBar}>
         <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
           <Ionicons name="chevron-back" size={22} color={theme.brand.primary} />
@@ -57,7 +57,12 @@ export default function BreathingPracticeScreen({ navigation, route }) {
         </View>
 
         <Text style={styles.sectionLabel}>Rhythm</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.techRow}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.horizontalScroll}
+          contentContainerStyle={styles.techRow}
+        >
           {BREATHING_TECHNIQUES.filter((t) => t.available).map((t) => {
             const active = t.id === techniqueId;
             return (
@@ -125,6 +130,7 @@ function createStyles(theme) {
     chipActive: { backgroundColor: theme.brand.primary, borderColor: theme.brand.primary },
     chipText: { fontWeight: '600', color: theme.text.secondary },
     chipTextActive: { color: theme.text.onPrimary },
+    horizontalScroll: { flexGrow: 0, flexShrink: 0 },
     techRow: { gap: 10, paddingBottom: 8, marginBottom: 16 },
     techChip: {
       width: 148,
