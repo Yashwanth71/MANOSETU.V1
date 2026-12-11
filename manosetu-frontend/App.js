@@ -1,7 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, ActivityIndicator, StyleSheet, Text, TouchableOpacity, Platform } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { NavigationContainer, DefaultTheme, DarkTheme } from '@react-navigation/native';
+import {
+  NavigationContainer,
+  DefaultTheme,
+  DarkTheme,
+  StackActions,
+} from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
@@ -31,6 +36,24 @@ const TAB_ICONS = {
   Therapy: { focused: 'heart', idle: 'heart-outline' },
   Profile: { focused: 'person', idle: 'person-outline' },
 };
+
+/**
+ * Safer alternative to popToTopOnBlur: only pop nested stacks that actually
+ * have history. Avoids React Navigation's "POP_TO_TOP was not handled" warning
+ * when the nested stack is already on its root screen.
+ */
+function nestedPopToTopIfNeeded(navigation, route) {
+  const state = navigation.getState();
+  const tabRoute = state?.routes?.find((r) => r.key === route.key);
+  const nested = tabRoute?.state;
+  if (!nested || typeof nested.index !== 'number' || nested.index <= 0) {
+    return;
+  }
+  navigation.dispatch({
+    ...StackActions.popToTop(),
+    target: nested.key,
+  });
+}
 
 function AppShell() {
   const { theme, isDark, fontsLoaded } = useTheme();
@@ -189,13 +212,23 @@ function AppShell() {
           },
         })}
       >
-        <Tab.Screen name="Home" options={{ popToTopOnBlur: true }}>
+        <Tab.Screen
+          name="Home"
+          listeners={({ navigation, route }) => ({
+            blur: () => nestedPopToTopIfNeeded(navigation, route),
+          })}
+        >
           {() => <HomeStack onSessionReset={handleSessionReset} />}
         </Tab.Screen>
         <Tab.Screen name="Manas" component={ChatScreen} />
         <Tab.Screen name="Community" component={CommunityScreen} />
         <Tab.Screen name="Therapy" component={TherapyScreen} />
-        <Tab.Screen name="Profile" options={{ popToTopOnBlur: true }}>
+        <Tab.Screen
+          name="Profile"
+          listeners={({ navigation, route }) => ({
+            blur: () => nestedPopToTopIfNeeded(navigation, route),
+          })}
+        >
           {() => <ProfileStack onSessionReset={handleSessionReset} />}
         </Tab.Screen>
       </Tab.Navigator>
