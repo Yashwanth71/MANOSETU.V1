@@ -58,16 +58,19 @@ export default function ScreeningModal({ visible, onComplete }) {
     const newAnswers = { ...answers, [currentQuestion.id]: value };
     setAnswers(newAnswers);
 
+    // Finish immediately on the last answer so local persistence in onComplete
+    // cannot lose a race with a fast refresh during the selection animation.
+    if (currentIdx >= questions.length - 1) {
+      onComplete(newAnswers);
+      setCurrentIdx(0);
+      setAnswers({});
+      setSelected(null);
+      return;
+    }
+
     setTimeout(() => {
-      if (currentIdx < questions.length - 1) {
-        setCurrentIdx(currentIdx + 1);
-        setSelected(null);
-      } else {
-        onComplete(newAnswers);
-        setCurrentIdx(0);
-        setAnswers({});
-        setSelected(null);
-      }
+      setCurrentIdx((idx) => idx + 1);
+      setSelected(null);
     }, 180);
   };
 
