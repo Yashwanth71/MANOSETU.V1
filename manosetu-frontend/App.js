@@ -23,7 +23,7 @@ import { ThemeProvider, useTheme, fontFamily } from './src/theme';
 import OnboardingScreen from './src/screens/OnboardingScreen';
 import HomeStack from './src/navigation/HomeStack';
 import ProfileStack from './src/navigation/ProfileStack';
-import ChatScreen from './src/screens/ChatScreen';
+import ManasStack from './src/navigation/ManasStack';
 import CommunityScreen from './src/screens/CommunityScreen';
 import TherapyScreen from './src/screens/TherapyScreen';
 
@@ -220,7 +220,13 @@ function AppShell() {
         >
           {() => <HomeStack onSessionReset={handleSessionReset} />}
         </Tab.Screen>
-        <Tab.Screen name="Manas" component={ChatScreen} />
+        <Tab.Screen
+          name="Manas"
+          component={ManasStack}
+          listeners={({ navigation, route }) => ({
+            blur: () => nestedPopToTopIfNeeded(navigation, route),
+          })}
+        />
         <Tab.Screen name="Community" component={CommunityScreen} />
         <Tab.Screen name="Therapy" component={TherapyScreen} />
         <Tab.Screen
