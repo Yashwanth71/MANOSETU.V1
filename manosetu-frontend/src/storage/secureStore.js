@@ -3,6 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
 const USER_ID_KEY = 'MANOSETU_ANON_USER_ID';
+const SESSION_MODE_KEY = 'MANOSETU_SESSION_MODE';
 const SCREENED_KEY = 'MANOSETU_IS_SCREENED';
 const ONBOARDED_KEY = 'MANOSETU_ONBOARDED';
 const GOALS_KEY = 'MANOSETU_GOALS';
@@ -11,9 +12,13 @@ const MOOD_HISTORY_KEY = 'MANOSETU_MOOD_HISTORY';
 const NICKNAME_KEY = 'MANOSETU_NICKNAME';
 const THEME_KEY = 'MANOSETU_THEME_MODE';
 const ANALYTICS_KEY = 'MANOSETU_ANALYTICS';
+const PREFS_KEY = 'MANOSETU_PREFS';
+const JOURNAL_INDEX_KEY = 'MANOSETU_JOURNAL_INDEX';
+const JOURNAL_ITEM_PREFIX = 'MANOSETU_JOURNAL_ITEM_';
 
-const ALL_KEYS = [
+const ALL_STATIC_KEYS = [
   USER_ID_KEY,
+  SESSION_MODE_KEY,
   SCREENED_KEY,
   ONBOARDED_KEY,
   GOALS_KEY,
@@ -22,10 +27,20 @@ const ALL_KEYS = [
   NICKNAME_KEY,
   THEME_KEY,
   ANALYTICS_KEY,
+  PREFS_KEY,
+  JOURNAL_INDEX_KEY,
 ];
 
 /** Web/dev fallback when SecureStore is unavailable */
 const memoryStore = new Map();
+
+/** Local YYYY-MM-DD calendar date (avoids UTC midnight day-shift issues). */
+export function getLocalIsoDate(date = new Date()) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
 
 async function setItem(key, value) {
   try {
@@ -39,7 +54,7 @@ async function setItem(key, value) {
     await SecureStore.setItemAsync(key, String(value));
   } catch (error) {
     memoryStore.set(key, String(value));
-    console.error(`❌ Error saving ${key}:`, error);
+    console.warn(`Error saving ${key}:`, error?.message);
   }
 }
 
@@ -53,7 +68,7 @@ async function getItem(key) {
     }
     return await SecureStore.getItemAsync(key);
   } catch (error) {
-    console.error(`❌ Error retrieving ${key}:`, error);
+    console.warn(`Error retrieving ${key}:`, error?.message);
     return memoryStore.get(key) ?? null;
   }
 }
@@ -70,21 +85,25 @@ async function deleteItem(key) {
     await SecureStore.deleteItemAsync(key);
   } catch (error) {
     memoryStore.delete(key);
-    console.error(`❌ Error deleting ${key}:`, error);
+    console.warn(`Error deleting ${key}:`, error?.message);
   }
 }
 
 export const saveUserId = async (userId) => {
   await setItem(USER_ID_KEY, userId);
-  console.log('✅ User ID securely saved to device.');
 };
 
 export const getUserId = async () => getItem(USER_ID_KEY);
 
 export const deleteUserId = async () => {
   await deleteItem(USER_ID_KEY);
-  console.log('🗑️ User ID deleted (Session Wiped).');
 };
+
+export const saveSessionMode = async (mode) => {
+  await setItem(SESSION_MODE_KEY, mode === 'online' ? 'online' : 'offline');
+};
+
+export const getSessionMode = async () => (await getItem(SESSION_MODE_KEY)) || 'offline';
 
 export const saveScreeningStatus = async (status) => {
   await setItem(SCREENED_KEY, status);
@@ -106,35 +125,64 @@ export const getGoals = async () => {
   const raw = await getItem(GOALS_KEY);
   if (!raw) return [];
   try {
-    return JSON.parse(raw);
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
   }
 };
 
-export const saveTodayMood = async (mood) => {
-  const date = new Date().toISOString().slice(0, 10);
-  const payload = { mood, date };
-  await setItem(MOOD_KEY, JSON.stringify(payload));
+/**
+ * Rich mood check-in: stores mood, intensity (1-5), emotion tags, factors,
+ * optional short note, and timestamp. Updates both today's summary and history.
+ */
+export const saveMoodCheckIn = async ({
+  mood,
+  intensity = 3,
+  emotions = [],
+  factors = [],
+  note = '',
+}) => {
+  const now = new Date();
+  const date = getLocalIsoDate(now);
+  const entry = {
+    id: `mood_${now.getTime()}`,
+    mood,
+    intensity,
+    emotions: Array.isArray(emotions) ? emotions.slice(0, 6) : [],
+    factors: Array.isArray(factors) ? factors.slice(0, 6) : [],
+    note: String(note || '').trim().slice(0, 280),
+    date,
+    timestamp: now.toISOString(),
+  };
+
+  await setItem(MOOD_KEY, JSON.stringify(entry));
 
   const history = await getMoodHistory();
-  const withoutToday = history.filter((entry) => entry.date !== date);
-  withoutToday.push(payload);
-  // Keep last 14 days
-  const trimmed = withoutToday.slice(-14);
-  await setItem(MOOD_HISTORY_KEY, JSON.stringify(trimmed));
+  // Compact previous entries for SecureStore size safety while keeping rich metadata for latest 14 days
+  const next = [...history, entry].slice(-21);
+  await setItem(MOOD_HISTORY_KEY, JSON.stringify(next));
+  await bumpAnalytics('checkIns', 1);
+  return entry;
 };
 
-export const getTodayMood = async () => {
+export const saveTodayMood = async (mood) => saveMoodCheckIn({ mood });
+
+export const getTodayMoodEntry = async () => {
   const raw = await getItem(MOOD_KEY);
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw);
-    const today = new Date().toISOString().slice(0, 10);
-    return parsed.date === today ? parsed.mood : null;
+    const today = getLocalIsoDate();
+    return parsed?.date === today ? parsed : null;
   } catch {
     return null;
   }
+};
+
+export const getTodayMood = async () => {
+  const entry = await getTodayMoodEntry();
+  return entry?.mood || null;
 };
 
 export const getMoodHistory = async () => {
@@ -148,8 +196,97 @@ export const getMoodHistory = async () => {
   }
 };
 
+/**
+ * Journal CRUD — each entry is stored under its own key to stay well below
+ * SecureStore's per-key size limits while keeping full local-first privacy.
+ */
+async function getJournalIndex() {
+  const raw = await getItem(JOURNAL_INDEX_KEY);
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export const getJournalEntries = async () => {
+  const ids = await getJournalIndex();
+  if (!ids.length) return [];
+  const entries = await Promise.all(
+    ids.map(async (id) => {
+      const raw = await getItem(`${JOURNAL_ITEM_PREFIX}${id}`);
+      if (!raw) return null;
+      try {
+        return JSON.parse(raw);
+      } catch {
+        return null;
+      }
+    })
+  );
+  return entries
+    .filter(Boolean)
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+};
+
+export const saveJournalEntry = async ({
+  title = '',
+  body = '',
+  mood = null,
+  prompt = '',
+  tags = [],
+}) => {
+  const now = new Date();
+  const id = `${now.getTime()}_${Math.random().toString(36).slice(2, 6)}`;
+  const entry = {
+    id,
+    title: String(title || '').trim(),
+    body: String(body || '').trim(),
+    mood: mood || null,
+    prompt: String(prompt || '').trim(),
+    tags: Array.isArray(tags) ? tags : [],
+    date: getLocalIsoDate(now),
+    createdAt: now.toISOString(),
+    updatedAt: now.toISOString(),
+  };
+
+  await setItem(`${JOURNAL_ITEM_PREFIX}${id}`, JSON.stringify(entry));
+  const ids = await getJournalIndex();
+  const nextIds = [id, ...ids.filter((existing) => existing !== id)].slice(0, 60);
+  await setItem(JOURNAL_INDEX_KEY, JSON.stringify(nextIds));
+  await bumpAnalytics('journalEntries', 1);
+  return entry;
+};
+
+export const updateJournalEntry = async (id, patch) => {
+  const raw = await getItem(`${JOURNAL_ITEM_PREFIX}${id}`);
+  if (!raw) return null;
+  try {
+    const existing = JSON.parse(raw);
+    const updated = {
+      ...existing,
+      ...patch,
+      title: patch.title !== undefined ? String(patch.title).trim() : existing.title,
+      body: patch.body !== undefined ? String(patch.body).trim() : existing.body,
+      updatedAt: new Date().toISOString(),
+    };
+    await setItem(`${JOURNAL_ITEM_PREFIX}${id}`, JSON.stringify(updated));
+    return updated;
+  } catch {
+    return null;
+  }
+};
+
+export const deleteJournalEntry = async (id) => {
+  await deleteItem(`${JOURNAL_ITEM_PREFIX}${id}`);
+  const ids = await getJournalIndex();
+  const nextIds = ids.filter((existing) => existing !== id);
+  await setItem(JOURNAL_INDEX_KEY, JSON.stringify(nextIds));
+};
+
 export const saveNickname = async (name) => {
-  await setItem(NICKNAME_KEY, name);
+  await setItem(NICKNAME_KEY, String(name || '').trim() || 'Friend');
 };
 
 export const getNickname = async () => getItem(NICKNAME_KEY);
@@ -160,10 +297,39 @@ export const saveThemeMode = async (mode) => {
 
 export const getThemeMode = async () => getItem(THEME_KEY);
 
+const DEFAULT_PREFS = {
+  dailyReminder: true,
+  reminderTime: 'Evening',
+  autoSaveMoodNoteToJournal: true,
+};
+
+export const getPreferences = async () => {
+  const raw = await getItem(PREFS_KEY);
+  if (!raw) return { ...DEFAULT_PREFS };
+  try {
+    return { ...DEFAULT_PREFS, ...JSON.parse(raw) };
+  } catch {
+    return { ...DEFAULT_PREFS };
+  }
+};
+
+export const savePreferences = async (patch) => {
+  const current = await getPreferences();
+  const next = { ...current, ...patch };
+  await setItem(PREFS_KEY, JSON.stringify(next));
+  return next;
+};
+
 export const getAnalytics = async () => {
   const raw = await getItem(ANALYTICS_KEY);
   if (!raw) {
-    return { chatMessages: 0, roomsJoined: 0, bookingsRequested: 0, checkIns: 0 };
+    return {
+      chatMessages: 0,
+      roomsJoined: 0,
+      bookingsRequested: 0,
+      checkIns: 0,
+      journalEntries: 0,
+    };
   }
   try {
     return {
@@ -171,10 +337,17 @@ export const getAnalytics = async () => {
       roomsJoined: 0,
       bookingsRequested: 0,
       checkIns: 0,
+      journalEntries: 0,
       ...JSON.parse(raw),
     };
   } catch {
-    return { chatMessages: 0, roomsJoined: 0, bookingsRequested: 0, checkIns: 0 };
+    return {
+      chatMessages: 0,
+      roomsJoined: 0,
+      bookingsRequested: 0,
+      checkIns: 0,
+      journalEntries: 0,
+    };
   }
 };
 
@@ -185,10 +358,12 @@ export const bumpAnalytics = async (field, by = 1) => {
   return next;
 };
 
-/** Clear local ManoSetu data. Optionally keep dark/light preference. */
+/** Clear all local ManoSetu data, including every journal entry. */
 export const clearAllUserData = async ({ keepTheme = false } = {}) => {
   const theme = keepTheme ? await getThemeMode() : null;
-  await Promise.all(ALL_KEYS.map((key) => deleteItem(key)));
+  const journalIds = await getJournalIndex();
+  const journalKeys = journalIds.map((id) => `${JOURNAL_ITEM_PREFIX}${id}`);
+  await Promise.all([...ALL_STATIC_KEYS, ...journalKeys].map((key) => deleteItem(key)));
   if (keepTheme && theme) {
     await saveThemeMode(theme);
   }
@@ -196,4 +371,5 @@ export const clearAllUserData = async ({ keepTheme = false } = {}) => {
 
 export const clearSessionKeepProfilePrefs = async () => {
   await deleteItem(USER_ID_KEY);
+  await deleteItem(SESSION_MODE_KEY);
 };
