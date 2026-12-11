@@ -88,7 +88,7 @@ export default function CommunityScreen() {
       <View style={styles.header}>
         <Text style={styles.title}>Community</Text>
         <Text style={styles.subtitle}>
-          Anonymous peer rooms moderated for safety. Share only what feels okay.
+          Anonymous peer rooms moderated for safety. For solo practices and short reads, open Explore from Home.
         </Text>
       </View>
 

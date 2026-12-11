@@ -10,7 +10,7 @@ import { AuthService } from './src/services/authService';
 import { ThemeProvider, useTheme } from './src/theme';
 
 import OnboardingScreen from './src/screens/OnboardingScreen';
-import HomeScreen from './src/screens/HomeScreen';
+import HomeStack from './src/navigation/HomeStack';
 import ChatScreen from './src/screens/ChatScreen';
 import CommunityScreen from './src/screens/CommunityScreen';
 import TherapyScreen from './src/screens/TherapyScreen';
@@ -164,7 +164,12 @@ function AppShell() {
           },
         })}
       >
-        <Tab.Screen name="Home" component={HomeScreen} />
+        {/*
+          Primary nav keeps Community (Amaha peer path), not Explore.
+          Explore / Library already exists in the ManoSetu product version and
+          lives nested under Home — see HomeStack → Explore.
+        */}
+        <Tab.Screen name="Home" component={HomeStack} />
         <Tab.Screen name="Manas AI" component={ChatScreen} />
         <Tab.Screen name="Community" component={CommunityScreen} />
         <Tab.Screen name="Therapy" component={TherapyScreen} />

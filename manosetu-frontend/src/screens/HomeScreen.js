@@ -61,7 +61,23 @@ export default function HomeScreen() {
         id: 'chat',
         title: 'Talk to Manas',
         subtitle: 'AI companion, always here',
-        tab: 'Manas AI',
+        target: { type: 'tab', name: 'Manas AI' },
+        tint: theme.brand.primarySoft,
+        accent: theme.brand.primary,
+      },
+      {
+        id: 'community',
+        title: 'Join a room',
+        subtitle: 'Peer support, moderated',
+        target: { type: 'tab', name: 'Community' },
+        tint: theme.brand.wellnessSoft,
+        accent: theme.brand.wellness,
+      },
+      {
+        id: 'explore',
+        title: 'Explore practices',
+        subtitle: 'Breathing, reads, grounding',
+        target: { type: 'stack', name: 'Explore' },
         tint: theme.brand.primarySoft,
         accent: theme.brand.primary,
       },
@@ -69,21 +85,21 @@ export default function HomeScreen() {
         id: 'therapy',
         title: 'Book therapy',
         subtitle: 'Licensed professionals',
-        tab: 'Therapy',
+        target: { type: 'tab', name: 'Therapy' },
         tint: theme.brand.accentSoft,
         accent: theme.brand.accent,
-      },
-      {
-        id: 'community',
-        title: 'Join a room',
-        subtitle: 'Peer support, moderated',
-        tab: 'Community',
-        tint: theme.brand.wellnessSoft,
-        accent: theme.brand.wellness,
       },
     ],
     [theme]
   );
+
+  const openAction = (action) => {
+    if (action.target.type === 'stack') {
+      navigation.navigate(action.target.name);
+      return;
+    }
+    navigation.getParent()?.navigate(action.target.name) || navigation.navigate(action.target.name);
+  };
 
   const [loading, setLoading] = useState(true);
   const [showScreening, setShowScreening] = useState(false);
@@ -190,7 +206,10 @@ export default function HomeScreen() {
             })}
           </View>
           {mood === 'rough' || mood === 'low' ? (
-            <TouchableOpacity style={styles.softPrompt} onPress={() => navigation.navigate('Manas AI')}>
+            <TouchableOpacity
+              style={styles.softPrompt}
+              onPress={() => navigation.getParent()?.navigate('Manas AI')}
+            >
               <Text style={styles.softPromptText}>Feeling heavy? Talk with Manas →</Text>
             </TouchableOpacity>
           ) : null}
@@ -202,7 +221,7 @@ export default function HomeScreen() {
             <TouchableOpacity
               key={action.id}
               style={[styles.actionCard, { backgroundColor: action.tint }]}
-              onPress={() => navigation.navigate(action.tab)}
+              onPress={() => openAction(action)}
               activeOpacity={0.88}
             >
               <View style={[styles.actionAccent, { backgroundColor: action.accent }]} />

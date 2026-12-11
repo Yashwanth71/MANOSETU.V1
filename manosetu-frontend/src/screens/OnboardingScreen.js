@@ -136,7 +136,7 @@ export default function OnboardingScreen({ onComplete }) {
             activeOpacity={0.85}
           >
             <Text style={styles.primaryBtnText}>
-              {selectedGoals.length ? 'See my space' : 'Explore without goals'}
+              {selectedGoals.length ? 'See my space' : 'Continue without goals'}
             </Text>
           </TouchableOpacity>
         </ScrollView>
