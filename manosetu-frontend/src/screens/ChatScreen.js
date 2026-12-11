@@ -10,7 +10,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   Linking,
-  Platform,
 } from 'react-native';
 import { theme } from '../theme';
 import { showAlert } from '../utils/alert';
