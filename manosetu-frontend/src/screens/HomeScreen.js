@@ -138,7 +138,10 @@ export default function HomeScreen() {
   );
 
   const handleScreeningComplete = async (answers) => {
+    // Persist locally first so a refresh during the optional remote submit
+    // cannot re-open the screening gate (offline timeout was ~3s).
     setShowScreening(false);
+    await saveScreeningStatus('true');
     try {
       await apiClient.post(
         '/screen/submit',
@@ -150,9 +153,7 @@ export default function HomeScreen() {
         { timeout: 3000, _silent: true }
       );
     } catch {
-      // Offline / local-first fallback
-    } finally {
-      await saveScreeningStatus('true');
+      // Offline / local-first — already saved on device
     }
   };
 

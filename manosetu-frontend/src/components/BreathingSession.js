@@ -6,8 +6,11 @@ import {
   TouchableOpacity,
   Animated,
   AccessibilityInfo,
+  Platform,
 } from 'react-native';
-import { useTheme } from '../theme';
+import { useTheme, fontFamily } from '../theme';
+
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
 function phaseAt(elapsedMs, phases) {
   const total = phases.reduce((a, b) => a + b, 0) * 1000;
@@ -115,7 +118,7 @@ export default function BreathingSession({
     Animated.timing(scaleAnim, {
       toValue: phase.scale,
       duration: 280,
-      useNativeDriver: true,
+      useNativeDriver: USE_NATIVE_DRIVER,
     }).start();
   }, [phase.scale, reduced, scaleAnim]);
 
@@ -172,9 +175,9 @@ function createStyles(theme, compact) {
   return StyleSheet.create({
     wrap: { alignItems: 'center', paddingVertical: compact ? 8 : 12 },
     eyebrow: {
+      fontFamily: fontFamily.bold,
       fontSize: 11,
       letterSpacing: 1.2,
-      fontWeight: '700',
       color: theme.text.muted,
       marginBottom: 8,
     },
@@ -195,53 +198,67 @@ function createStyles(theme, compact) {
       borderRadius: sphere / 2,
       backgroundColor: theme.brand.primary,
       borderWidth: 12,
-      borderColor: theme.colors.blue[theme.isDark ? 300 : 300],
+      borderColor: theme.colors.blue[300],
       alignItems: 'center',
       justifyContent: 'center',
     },
     orbNumber: {
+      fontFamily: fontFamily.medium,
       fontSize: compact ? 36 : 42,
       color: theme.text.onPrimary,
-      fontWeight: '600',
     },
     phaseLabel: {
+      fontFamily: fontFamily.bold,
       fontSize: 20,
-      fontWeight: '700',
       color: theme.text.primary,
       textAlign: 'center',
       marginBottom: 6,
     },
     timer: {
+      fontFamily: fontFamily.medium,
       fontSize: 34,
-      fontWeight: '600',
       color: theme.text.primary,
       fontVariant: ['tabular-nums'],
       marginBottom: 4,
     },
-    pattern: { fontSize: 13, color: theme.text.secondary, marginBottom: 16 },
+    pattern: {
+      fontFamily: fontFamily.medium,
+      fontSize: 13,
+      color: theme.text.secondary,
+      marginBottom: 16,
+    },
     row: { flexDirection: 'row', gap: 10 },
     primaryBtn: {
       backgroundColor: theme.brand.primary,
       paddingHorizontal: 22,
       paddingVertical: 12,
-      borderRadius: theme.radius.md,
+      borderRadius: theme.radius.xl,
       minWidth: 110,
       alignItems: 'center',
     },
-    primaryText: { color: theme.text.onPrimary, fontWeight: '700', fontSize: 15 },
+    primaryText: {
+      fontFamily: fontFamily.bold,
+      color: theme.text.onPrimary,
+      fontSize: 15,
+    },
     secondaryBtn: {
       backgroundColor: theme.background.surface,
       borderWidth: 1,
       borderColor: theme.border.subtle,
       paddingHorizontal: 18,
       paddingVertical: 12,
-      borderRadius: theme.radius.md,
+      borderRadius: theme.radius.xl,
       minWidth: 90,
       alignItems: 'center',
     },
-    secondaryText: { color: theme.text.primary, fontWeight: '600', fontSize: 15 },
+    secondaryText: {
+      fontFamily: fontFamily.medium,
+      color: theme.text.primary,
+      fontSize: 15,
+    },
     btnDisabled: { opacity: 0.45 },
     footnote: {
+      fontFamily: fontFamily.regular,
       marginTop: 16,
       fontSize: 12,
       lineHeight: 18,
