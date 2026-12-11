@@ -451,7 +451,7 @@ function createStyles(theme) {
     headerSub: {
       fontFamily: fontFamily.medium,
       fontSize: 12,
-      color: theme.brand.companion,
+      color: theme.text.muted,
       marginTop: 2,
     },
     therapyChip: {
@@ -605,9 +605,9 @@ function createStyles(theme) {
       paddingBottom: 8,
     },
     chip: {
-      backgroundColor: theme.brand.companionSoft,
-      borderWidth: 1,
-      borderColor: theme.border.subtle,
+      backgroundColor: theme.background.surface,
+      borderWidth: 1.5,
+      borderColor: theme.brand.companion,
       paddingHorizontal: 12,
       paddingVertical: 8,
       borderRadius: theme.radius.full,
@@ -615,10 +615,11 @@ function createStyles(theme) {
     chipText: {
       fontFamily: fontFamily.bold,
       fontSize: 13,
-      color: theme.brand.companion,
+      color: theme.colors.ink.default,
     },
     finishChip: {
       backgroundColor: theme.brand.accentSoft,
+      borderColor: theme.brand.accent,
     },
     finishChipText: {
       color: theme.colors.ink.strong,
