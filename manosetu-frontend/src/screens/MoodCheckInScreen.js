@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useTheme } from '../theme';
+import { useTheme, fontFamily } from '../theme';
 import {
   MOOD_OPTIONS,
   INTENSITY_LEVELS,
@@ -152,7 +152,7 @@ export default function MoodCheckInScreen({ navigation, route }) {
                   style={[styles.nextCard, { backgroundColor: theme.brand.primarySoft }]}
                   onPress={() => {
                     navigation.goBack();
-                    navigation.getParent()?.navigate('Manas AI');
+                    navigation.getParent()?.navigate('Manas');
                   }}
                 >
                   <Ionicons name="chatbubbles-outline" size={22} color={theme.brand.primary} />
@@ -519,8 +519,10 @@ function createStyles(theme) {
       paddingVertical: 10,
     },
     backBtn: { flexDirection: 'row', alignItems: 'center', paddingVertical: 4, paddingRight: 8 },
-    backText: { fontSize: 16, fontWeight: '600', color: theme.brand.primary },
-    stepIndicator: { fontSize: 13, fontWeight: '700', color: theme.text.muted },
+    backText: { fontSize: 16, fontFamily: fontFamily.medium,
+      fontWeight: '600', color: theme.brand.primary },
+    stepIndicator: { fontSize: 13, fontFamily: fontFamily.bold,
+      fontWeight: '700', color: theme.text.muted },
     progressTrack: {
       height: 5,
       marginHorizontal: 20,
@@ -537,6 +539,7 @@ function createStyles(theme) {
     content: { padding: 20, paddingBottom: 40 },
     eyebrow: {
       fontSize: 12,
+      fontFamily: fontFamily.bold,
       fontWeight: '700',
       letterSpacing: 1.1,
       textTransform: 'uppercase',
@@ -545,6 +548,7 @@ function createStyles(theme) {
     },
     title: {
       fontSize: 26,
+      fontFamily: fontFamily.bold,
       fontWeight: '700',
       color: theme.text.primary,
       lineHeight: 32,
@@ -570,7 +574,8 @@ function createStyles(theme) {
       justifyContent: 'center',
     },
     moodOptionCopy: { flex: 1 },
-    moodOptionLabel: { fontSize: 16, fontWeight: '700', color: theme.text.primary },
+    moodOptionLabel: { fontSize: 16, fontFamily: fontFamily.bold,
+      fontWeight: '700', color: theme.text.primary },
     moodOptionDesc: { fontSize: 13, color: theme.text.secondary, marginTop: 2 },
     intensityCard: {
       backgroundColor: theme.background.surface,
@@ -586,8 +591,10 @@ function createStyles(theme) {
       alignItems: 'center',
       marginBottom: 12,
     },
-    intensityTitle: { fontSize: 14, fontWeight: '700', color: theme.text.primary },
-    intensityBadge: { fontSize: 13, fontWeight: '700' },
+    intensityTitle: { fontSize: 14, fontFamily: fontFamily.bold,
+      fontWeight: '700', color: theme.text.primary },
+    intensityBadge: { fontSize: 13, fontFamily: fontFamily.bold,
+      fontWeight: '700' },
     intensityRow: { flexDirection: 'row', gap: 10 },
     intensityBtn: {
       flex: 1,
@@ -598,7 +605,8 @@ function createStyles(theme) {
       borderColor: theme.border.subtle,
       alignItems: 'center',
     },
-    intensityNum: { fontSize: 15, fontWeight: '700', color: theme.text.primary },
+    intensityNum: { fontSize: 15, fontFamily: fontFamily.bold,
+      fontWeight: '700', color: theme.text.primary },
     chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 24 },
     selectChip: {
       paddingHorizontal: 14,
@@ -608,9 +616,11 @@ function createStyles(theme) {
       borderWidth: 1.5,
       borderColor: theme.border.subtle,
     },
-    selectChipText: { fontSize: 14, fontWeight: '600', color: theme.text.primary },
+    selectChipText: { fontSize: 14, fontFamily: fontFamily.medium,
+      fontWeight: '600', color: theme.text.primary },
     blockTitle: {
       fontSize: 13,
+      fontFamily: fontFamily.bold,
       fontWeight: '700',
       letterSpacing: 0.8,
       textTransform: 'uppercase',
@@ -630,7 +640,8 @@ function createStyles(theme) {
       borderWidth: 1.5,
       borderColor: theme.border.subtle,
     },
-    factorLabel: { fontSize: 14, fontWeight: '600', color: theme.text.primary, flexShrink: 1 },
+    factorLabel: { fontSize: 14, fontFamily: fontFamily.medium,
+      fontWeight: '600', color: theme.text.primary, flexShrink: 1 },
     noteInput: {
       minHeight: 140,
       backgroundColor: theme.background.surface,
@@ -662,7 +673,8 @@ function createStyles(theme) {
       marginBottom: 24,
     },
     toggleCopy: { flex: 1, paddingRight: 12 },
-    toggleTitle: { fontSize: 15, fontWeight: '700', color: theme.text.primary },
+    toggleTitle: { fontSize: 15, fontFamily: fontFamily.bold,
+      fontWeight: '700', color: theme.text.primary },
     toggleSub: { fontSize: 13, color: theme.text.muted, marginTop: 2 },
     footerActions: { gap: 10 },
     primaryBtn: {
@@ -671,7 +683,8 @@ function createStyles(theme) {
       borderRadius: theme.radius.lg,
       alignItems: 'center',
     },
-    primaryBtnText: { color: theme.text.onPrimary, fontSize: 16, fontWeight: '700' },
+    primaryBtnText: { color: theme.text.onPrimary, fontSize: 16, fontFamily: fontFamily.bold,
+      fontWeight: '700' },
     secondaryBtn: {
       backgroundColor: theme.background.surface,
       paddingVertical: 14,
@@ -680,7 +693,8 @@ function createStyles(theme) {
       borderColor: theme.border.subtle,
       alignItems: 'center',
     },
-    secondaryBtnText: { color: theme.text.primary, fontSize: 15, fontWeight: '600' },
+    secondaryBtnText: { color: theme.text.primary, fontSize: 15, fontFamily: fontFamily.medium,
+      fontWeight: '600' },
     btnDisabled: { opacity: 0.45 },
     doneContent: { padding: 24, alignItems: 'center', paddingBottom: 40 },
     doneOrb: {
@@ -695,6 +709,7 @@ function createStyles(theme) {
     },
     doneEyebrow: {
       fontSize: 12,
+      fontFamily: fontFamily.bold,
       fontWeight: '700',
       letterSpacing: 1,
       textTransform: 'uppercase',
@@ -703,6 +718,7 @@ function createStyles(theme) {
     },
     doneTitle: {
       fontSize: 28,
+      fontFamily: fontFamily.bold,
       fontWeight: '700',
       color: theme.text.primary,
       marginBottom: 6,
@@ -710,6 +726,7 @@ function createStyles(theme) {
     },
     doneMeta: {
       fontSize: 13,
+      fontFamily: fontFamily.medium,
       fontWeight: '600',
       color: theme.text.muted,
       marginBottom: 10,
@@ -740,7 +757,8 @@ function createStyles(theme) {
       paddingVertical: 6,
       borderRadius: theme.radius.full,
     },
-    summaryChipText: { fontSize: 13, fontWeight: '600', color: theme.text.primary },
+    summaryChipText: { fontSize: 13, fontFamily: fontFamily.medium,
+      fontWeight: '600', color: theme.text.primary },
     nextActions: { width: '100%', gap: 10, marginBottom: 22 },
     nextCard: {
       flexDirection: 'row',
@@ -750,7 +768,8 @@ function createStyles(theme) {
       gap: 12,
     },
     nextCopy: { flex: 1 },
-    nextTitle: { fontSize: 15, fontWeight: '700', marginBottom: 2 },
+    nextTitle: { fontSize: 15, fontFamily: fontFamily.bold,
+      fontWeight: '700', marginBottom: 2 },
     nextSub: { fontSize: 13, color: theme.text.secondary },
   });
 }

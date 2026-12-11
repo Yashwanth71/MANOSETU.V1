@@ -7,7 +7,7 @@ import {
   StyleSheet,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useTheme } from '../theme';
+import { useTheme, fontFamily } from '../theme';
 
 const questions = [
   {
@@ -58,16 +58,19 @@ export default function ScreeningModal({ visible, onComplete }) {
     const newAnswers = { ...answers, [currentQuestion.id]: value };
     setAnswers(newAnswers);
 
+    // Finish immediately on the last answer so local persistence in onComplete
+    // cannot lose a race with a fast refresh during the selection animation.
+    if (currentIdx >= questions.length - 1) {
+      onComplete(newAnswers);
+      setCurrentIdx(0);
+      setAnswers({});
+      setSelected(null);
+      return;
+    }
+
     setTimeout(() => {
-      if (currentIdx < questions.length - 1) {
-        setCurrentIdx(currentIdx + 1);
-        setSelected(null);
-      } else {
-        onComplete(newAnswers);
-        setCurrentIdx(0);
-        setAnswers({});
-        setSelected(null);
-      }
+      setCurrentIdx((idx) => idx + 1);
+      setSelected(null);
     }, 180);
   };
 
@@ -149,11 +152,15 @@ function createStyles(theme) {
     },
     backBtn: { paddingVertical: 8, paddingRight: 12 },
     backBtnDisabled: { opacity: 0.35 },
-    backText: { fontSize: 16, fontWeight: '600', color: theme.brand.primary },
+    backText: {
+      fontFamily: fontFamily.medium,
+      fontSize: 16,
+      color: theme.brand.primary,
+    },
     backTextDisabled: { color: theme.text.muted },
     stepLabel: {
+      fontFamily: fontFamily.bold,
       fontSize: 13,
-      fontWeight: '700',
       color: theme.text.muted,
       letterSpacing: 0.5,
     },
@@ -171,36 +178,38 @@ function createStyles(theme) {
     },
     header: { marginBottom: 28 },
     eyebrow: {
+      fontFamily: fontFamily.bold,
       fontSize: 12,
-      fontWeight: '700',
       letterSpacing: 1.1,
       textTransform: 'uppercase',
       color: theme.brand.accent,
       marginBottom: 8,
     },
     title: {
+      fontFamily: fontFamily.bold,
       fontSize: 26,
-      fontWeight: '700',
+      letterSpacing: -0.3,
       color: theme.text.primary,
       marginBottom: 10,
     },
     reassure: {
+      fontFamily: fontFamily.regular,
       fontSize: 15,
       color: theme.text.secondary,
       lineHeight: 22,
     },
     questionContainer: { marginBottom: 24 },
     hint: {
+      fontFamily: fontFamily.medium,
       fontSize: 13,
       color: theme.text.muted,
       marginBottom: 8,
-      fontWeight: '500',
     },
     questionText: {
+      fontFamily: fontFamily.medium,
       fontSize: 20,
       color: theme.text.primary,
       lineHeight: 28,
-      fontWeight: '600',
     },
     optionsContainer: { flex: 1 },
     optionButton: {
@@ -230,7 +239,15 @@ function createStyles(theme) {
       borderColor: theme.brand.primary,
       backgroundColor: theme.brand.primary,
     },
-    optionText: { fontSize: 16, color: theme.text.primary, flex: 1 },
-    optionTextActive: { color: theme.brand.primary, fontWeight: '600' },
+    optionText: {
+      fontFamily: fontFamily.regular,
+      fontSize: 16,
+      color: theme.text.primary,
+      flex: 1,
+    },
+    optionTextActive: {
+      fontFamily: fontFamily.medium,
+      color: theme.brand.primary,
+    },
   });
 }

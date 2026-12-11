@@ -10,55 +10,40 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useTheme } from '../theme';
+import { useTheme, fontFamily } from '../theme';
 import {
-  EXPLORE_NEEDS,
   BREATHING_TECHNIQUES,
   GROUNDING_PRACTICES,
   SLEEP_WINDDOWNS,
   SHORT_READS,
 } from '../data/exploreCatalog';
+import {
+  EXPLORE_CATEGORIES,
+  categoryOrbColor,
+  categoryOrbSoft,
+} from '../data/exploreCategories';
+import PrimaryButton from '../components/ui/PrimaryButton';
+import SurfaceCard from '../components/ui/SurfaceCard';
 
 /**
- * Detailed Explore destination — calming techniques + related sections.
- * Nested under Home (Community remains the peer primary tab).
+ * Explore / Toolkit — chunked 2×2 categories (Wellbeing, Academic, Sleep, Focus),
+ * one featured practice, then soft lists. Prefer focus over paradox-of-choice grids.
  */
-export default function ExploreScreen({ navigation }) {
+export default function ExploreScreen({ navigation, route }) {
   const { theme } = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
-  const [need, setNeed] = useState(null);
+  const initialCategory = route?.params?.category || null;
+  const [category, setCategory] = useState(initialCategory);
   const [query, setQuery] = useState('');
   const [detail, setDetail] = useState(null);
 
-  const toneFor = (tone) => {
-    if (tone === 'orange') {
-      return {
-        soft: theme.brand.accentSoft,
-        accent: theme.brand.accent,
-        border: theme.isDark ? theme.colors.orange[700] : theme.colors.orange[200],
-      };
-    }
-    if (tone === 'green') {
-      return {
-        soft: theme.brand.wellnessSoft,
-        accent: theme.brand.wellness,
-        border: theme.isDark ? theme.colors.green[700] : theme.colors.green[200],
-      };
-    }
-    return {
-      soft: theme.brand.primarySoft,
-      accent: theme.brand.primary,
-      border: theme.isDark ? theme.colors.blue[700] : theme.colors.blue[200],
-    };
-  };
+  const activeCat = EXPLORE_CATEGORIES.find((c) => c.id === category) || null;
+  const needSet = activeCat ? new Set(activeCat.needIds) : null;
 
-  const needColor = (colorKey) => {
-    if (colorKey === 'orange') return theme.brand.accent;
-    if (colorKey === 'green') return theme.brand.wellness;
-    return theme.brand.primary;
+  const matchesNeed = (item) => {
+    if (!needSet) return true;
+    return (item.need || []).some((n) => needSet.has(n));
   };
-
-  const matchesNeed = (item) => !need || (item.need || []).includes(need);
   const matchesQuery = (text) => {
     const q = query.trim().toLowerCase();
     if (!q) return true;
@@ -66,16 +51,16 @@ export default function ExploreScreen({ navigation }) {
   };
 
   const breathing = BREATHING_TECHNIQUES.filter(
-    (t) => t.available && matchesNeed(t) && matchesQuery(`${t.name} ${t.description} ${t.category}`)
+    (t) => t.available && matchesNeed(t) && matchesQuery(`${t.name} ${t.description}`)
   );
   const grounding = GROUNDING_PRACTICES.filter(
-    (t) => matchesNeed(t) && matchesQuery(`${t.title} ${t.body} ${t.category}`)
+    (t) => matchesNeed(t) && matchesQuery(`${t.title} ${t.body}`)
   );
   const sleep = SLEEP_WINDDOWNS.filter(
-    (t) => matchesNeed(t) && matchesQuery(`${t.title} ${t.body} ${t.category}`)
+    (t) => matchesNeed(t) && matchesQuery(`${t.title} ${t.body}`)
   );
   const reads = SHORT_READS.filter(
-    (t) => matchesNeed(t) && matchesQuery(`${t.title} ${t.body} ${t.category}`)
+    (t) => matchesNeed(t) && matchesQuery(`${t.title} ${t.body}`)
   );
 
   const featured = breathing[0] || BREATHING_TECHNIQUES[0];
@@ -87,13 +72,6 @@ export default function ExploreScreen({ navigation }) {
     });
   };
 
-  const SectionHeader = ({ title, subtitle }) => (
-    <View style={styles.sectionHeader}>
-      <Text style={styles.sectionTitle}>{title}</Text>
-      {subtitle ? <Text style={styles.sectionSubtitle}>{subtitle}</Text> : null}
-    </View>
-  );
-
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.topBar}>
@@ -104,10 +82,10 @@ export default function ExploreScreen({ navigation }) {
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <Text style={styles.eyebrow}>Self-care library</Text>
+        <Text style={styles.eyebrow}>Toolkit</Text>
         <Text style={styles.title}>Explore</Text>
         <Text style={styles.subtitle}>
-          Calming techniques, grounding, sleep wind-downs, and short reads — at your pace.
+          Pick a lane — then one practice. Less choice, more calm.
         </Text>
 
         <TextInput
@@ -119,216 +97,141 @@ export default function ExploreScreen({ navigation }) {
           accessibilityLabel="Search Explore"
         />
 
-        <Text style={styles.needLabel}>How do you want to feel?</Text>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.horizontalScroll}
-          contentContainerStyle={styles.needRow}
-        >
-          <TouchableOpacity
-            style={[styles.needChip, !need && styles.needChipActive]}
-            onPress={() => setNeed(null)}
-          >
-            <Text style={[styles.needText, !need && styles.needTextActive]}>All</Text>
-          </TouchableOpacity>
-          {EXPLORE_NEEDS.map((n) => {
-            const active = need === n.id;
-            const color = needColor(n.colorKey);
+        {/* 2×2 category grid */}
+        <View style={styles.grid}>
+          {EXPLORE_CATEGORIES.map((cat) => {
+            const active = category === cat.id;
+            const accent = categoryOrbColor(theme, cat.orb);
+            const soft = categoryOrbSoft(theme, cat.orb);
             return (
               <TouchableOpacity
-                key={n.id}
+                key={cat.id}
                 style={[
-                  styles.needChip,
-                  active && { backgroundColor: color, borderColor: color },
+                  styles.gridTile,
+                  { backgroundColor: soft, borderColor: active ? accent : theme.border.subtle },
+                  active && { borderWidth: 2 },
                 ]}
-                onPress={() => setNeed(active ? null : n.id)}
-              >
-                <Text style={[styles.needText, active && styles.needTextActive]}>{n.label}</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-
-        {/* Featured quick start */}
-        <View style={[styles.featured, { borderColor: theme.colors.blue[theme.isDark ? 700 : 200] }]}>
-          <Text style={styles.featuredEyebrow}>Start here</Text>
-          <Text style={styles.featuredTitle}>{featured.name}</Text>
-          <Text style={styles.featuredBody}>{featured.description}</Text>
-          <View style={styles.featuredMeta}>
-            <Text style={styles.featuredMetaText}>{featured.tag}</Text>
-            <Text style={styles.featuredMetaDot}>·</Text>
-            <Text style={styles.featuredMetaText}>{featured.minutes || 3} min</Text>
-          </View>
-          <TouchableOpacity style={styles.featuredBtn} onPress={() => openBreathing(featured)}>
-            <Text style={styles.featuredBtnText}>Begin calming breath</Text>
-          </TouchableOpacity>
-        </View>
-
-        <SectionHeader
-          title="Calming techniques"
-          subtitle="Guided breath rhythms — expand, hold softly, release"
-        />
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hList}>
-          {breathing.map((t) => {
-            const tone = toneFor(t.tone);
-            return (
-              <TouchableOpacity
-                key={t.id}
-                style={[styles.hCard, { backgroundColor: tone.soft, borderColor: tone.border }]}
-                onPress={() => openBreathing(t)}
+                onPress={() => setCategory(active ? null : cat.id)}
                 activeOpacity={0.88}
               >
-                <View style={[styles.hBadge, { backgroundColor: tone.accent }]}>
-                  <Text style={styles.hBadgeText}>{t.category}</Text>
+                <View style={[styles.gridOrb, { backgroundColor: accent }]}>
+                  <Ionicons name={cat.icon} size={18} color={theme.text.onPrimary} />
                 </View>
-                <Text style={[styles.hTitle, { color: tone.accent }]}>{t.name}</Text>
-                <Text style={styles.hBody} numberOfLines={3}>
-                  {t.description}
-                </Text>
-                <Text style={styles.hMeta}>
-                  {t.tag} · {t.minutes} min
-                </Text>
-                <Text style={[styles.hCta, { color: tone.accent }]}>Practice →</Text>
+                <Text style={[styles.gridLabel, { color: accent }]}>{cat.label}</Text>
+                <Text style={styles.gridSub}>{cat.subtitle}</Text>
               </TouchableOpacity>
             );
           })}
-          {!breathing.length ? <Text style={styles.empty}>No techniques match this filter.</Text> : null}
-        </ScrollView>
-
-        <SectionHeader title="Grounding & body" subtitle="Come back to the senses when thoughts race" />
-        {grounding.map((item) => {
-          const tone = toneFor(item.tone);
-          return (
-            <TouchableOpacity
-              key={item.id}
-              style={[styles.listCard, { borderColor: tone.border, backgroundColor: theme.background.surface }]}
-              onPress={() => setDetail(item)}
-            >
-              <View style={[styles.listAccent, { backgroundColor: tone.accent }]} />
-              <View style={styles.listCopy}>
-                <Text style={styles.listMeta}>
-                  {item.category.toUpperCase()} · {item.minutes} MIN · {item.kind.toUpperCase()}
-                </Text>
-                <Text style={styles.listTitle}>{item.title}</Text>
-                <Text style={styles.listHint} numberOfLines={2}>
-                  {item.body}
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color={tone.accent} />
-            </TouchableOpacity>
-          );
-        })}
-
-        <SectionHeader title="Sleep & unwind" subtitle="Soft evening rituals — not medical advice" />
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hList}>
-          {sleep.map((item) => {
-            const tone = toneFor(item.tone);
-            return (
-              <TouchableOpacity
-                key={item.id}
-                style={[styles.hCard, { backgroundColor: tone.soft, borderColor: tone.border }]}
-                onPress={() => setDetail(item)}
-              >
-                <Text style={styles.hMeta}>
-                  {item.kind.toUpperCase()} · {item.minutes} MIN
-                </Text>
-                <Text style={[styles.hTitle, { color: tone.accent }]}>{item.title}</Text>
-                <Text style={styles.hBody} numberOfLines={3}>
-                  {item.body}
-                </Text>
-                <Text style={[styles.hCta, { color: tone.accent }]}>Open →</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-
-        <SectionHeader
-          title="Short reads & reflections"
-          subtitle="Student life, connection, and quiet focus"
-        />
-        {reads.map((item) => {
-          const tone = toneFor(item.tone);
-          return (
-            <TouchableOpacity
-              key={item.id}
-              style={[styles.listCard, { borderColor: tone.border, backgroundColor: theme.background.surface }]}
-              onPress={() => setDetail(item)}
-            >
-              <View style={[styles.listAccent, { backgroundColor: tone.accent }]} />
-              <View style={styles.listCopy}>
-                <Text style={styles.listMeta}>
-                  {item.category.toUpperCase()} · {item.minutes} MIN · {item.kind.toUpperCase()}
-                </Text>
-                <Text style={styles.listTitle}>{item.title}</Text>
-                <Text style={styles.listHint} numberOfLines={2}>
-                  {item.body}
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color={tone.accent} />
-            </TouchableOpacity>
-          );
-        })}
-
-        <View style={styles.bridgeCard}>
-          <Text style={styles.bridgeTitle}>Want people, not practices?</Text>
-          <Text style={styles.bridgeBody}>
-            Community rooms are moderated peer spaces — separate from this Explore library.
-          </Text>
-          <TouchableOpacity
-            style={styles.bridgeBtn}
-            onPress={() => navigation.getParent()?.navigate('Community')}
-          >
-            <Text style={styles.bridgeBtnText}>Open Community</Text>
-          </TouchableOpacity>
         </View>
+
+        {activeCat ? (
+          <TouchableOpacity onPress={() => setCategory(null)} style={styles.clearFilter}>
+            <Text style={styles.clearFilterText}>Clear · show all</Text>
+          </TouchableOpacity>
+        ) : null}
+
+        {/* One featured practice */}
+        <TouchableOpacity
+          style={styles.featured}
+          onPress={() => openBreathing(featured)}
+          activeOpacity={0.9}
+        >
+          <View style={styles.featuredOrb} />
+          <Text style={styles.featuredEyebrow}>Featured practice</Text>
+          <Text style={styles.featuredTitle}>{featured.name}</Text>
+          <Text style={styles.featuredBody} numberOfLines={2}>
+            {featured.description}
+          </Text>
+          <Text style={styles.featuredMeta}>
+            {featured.tag} · {featured.minutes || 3} min
+          </Text>
+        </TouchableOpacity>
+
+        <Text style={styles.sectionTitle}>Breathing</Text>
+        {breathing.map((t) => (
+          <TouchableOpacity key={t.id} style={styles.listRow} onPress={() => openBreathing(t)}>
+            <View style={[styles.listOrb, { backgroundColor: theme.brand.primarySoft }]}>
+              <Ionicons name="leaf-outline" size={16} color={theme.brand.primary} />
+            </View>
+            <View style={styles.listCopy}>
+              <Text style={styles.listTitle}>{t.name}</Text>
+              <Text style={styles.listMeta}>
+                {t.tag} · {t.minutes} min
+              </Text>
+            </View>
+            <Ionicons name="play-circle-outline" size={22} color={theme.brand.primary} />
+          </TouchableOpacity>
+        ))}
+        {!breathing.length ? <Text style={styles.empty}>No breathing matches.</Text> : null}
+
+        <Text style={styles.sectionTitle}>Grounding</Text>
+        {grounding.map((item) => (
+          <TouchableOpacity key={item.id} style={styles.listRow} onPress={() => setDetail(item)}>
+            <View style={[styles.listOrb, { backgroundColor: theme.brand.wellnessSoft }]}>
+              <Ionicons name="footsteps-outline" size={16} color={theme.brand.wellness} />
+            </View>
+            <View style={styles.listCopy}>
+              <Text style={styles.listTitle}>{item.title}</Text>
+              <Text style={styles.listMeta}>
+                {item.category} · {item.minutes} min
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={theme.text.muted} />
+          </TouchableOpacity>
+        ))}
+
+        {(category === 'sleep' || !category) && (
+          <>
+            <Text style={styles.sectionTitle}>Sleep wind-downs</Text>
+            {sleep.map((item) => (
+              <TouchableOpacity key={item.id} style={styles.listRow} onPress={() => setDetail(item)}>
+                <View style={[styles.listOrb, { backgroundColor: categoryOrbSoft(theme, 'ultraviolet') }]}>
+                  <Ionicons name="moon-outline" size={16} color={theme.brand.therapy} />
+                </View>
+                <View style={styles.listCopy}>
+                  <Text style={styles.listTitle}>{item.title}</Text>
+                  <Text style={styles.listMeta}>
+                    {item.category} · {item.minutes} min
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={theme.text.muted} />
+              </TouchableOpacity>
+            ))}
+          </>
+        )}
+
+        <Text style={styles.sectionTitle}>Short reads</Text>
+        {reads.map((item) => (
+          <TouchableOpacity key={item.id} style={styles.listRow} onPress={() => setDetail(item)}>
+            <View style={[styles.listOrb, { backgroundColor: theme.brand.accentSoft }]}>
+              <Ionicons name="book-outline" size={16} color={theme.brand.accent} />
+            </View>
+            <View style={styles.listCopy}>
+              <Text style={styles.listTitle}>{item.title}</Text>
+              <Text style={styles.listMeta}>{item.category}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={theme.text.muted} />
+          </TouchableOpacity>
+        ))}
       </ScrollView>
 
-      <Modal
-        visible={!!detail}
-        animationType="slide"
-        presentationStyle="pageSheet"
-        onRequestClose={() => setDetail(null)}
-      >
-        <SafeAreaView style={styles.modal} edges={['top', 'bottom']}>
-          {detail ? (
-            <ScrollView contentContainerStyle={styles.modalContent} showsVerticalScrollIndicator={false}>
-              <Text style={styles.modalMeta}>
-                {detail.category} · {detail.minutes} min · {detail.kind}
-              </Text>
-              <Text style={styles.modalTitle}>{detail.title || detail.name}</Text>
-              <Text style={styles.modalBody}>{detail.body || detail.description}</Text>
-              {detail.steps?.length ? (
-                <View style={styles.steps}>
-                  <Text style={styles.stepsTitle}>Try it</Text>
-                  {detail.steps.map((step, i) => (
-                    <View key={step} style={styles.stepRow}>
-                      <View style={styles.stepNum}>
-                        <Text style={styles.stepNumText}>{i + 1}</Text>
-                      </View>
-                      <Text style={styles.stepText}>{step}</Text>
-                    </View>
-                  ))}
-                </View>
-              ) : null}
-              {detail.kind === 'Write' ? (
-                <TouchableOpacity
-                  style={[styles.modalBtn, { backgroundColor: theme.brand.accent, marginBottom: 10 }]}
-                  onPress={() => {
-                    const promptText = detail.body || detail.title;
-                    setDetail(null);
-                    navigation.navigate('Journal', { openComposer: true, prompt: promptText });
-                  }}
-                >
-                  <Text style={styles.modalBtnText}>Write in Journal</Text>
-                </TouchableOpacity>
-              ) : null}
-              <TouchableOpacity style={styles.modalBtn} onPress={() => setDetail(null)}>
-                <Text style={styles.modalBtnText}>Back to Explore</Text>
-              </TouchableOpacity>
-            </ScrollView>
-          ) : null}
-        </SafeAreaView>
+      <Modal visible={!!detail} animationType="slide" transparent onRequestClose={() => setDetail(null)}>
+        <View style={styles.modalBackdrop}>
+          <SurfaceCard style={styles.modalCard} radius="lg">
+            <Text style={styles.modalTitle}>{detail?.title}</Text>
+            <Text style={styles.modalBody}>{detail?.body}</Text>
+            {detail?.steps?.length ? (
+              <View style={styles.steps}>
+                {detail.steps.map((s, i) => (
+                  <Text key={`${detail.id}-${i}`} style={styles.step}>
+                    {i + 1}. {s}
+                  </Text>
+                ))}
+              </View>
+            ) : null}
+            <PrimaryButton label="Close" onPress={() => setDetail(null)} variant="soft" />
+          </SurfaceCard>
+        </View>
       </Modal>
     </SafeAreaView>
   );
@@ -339,182 +242,202 @@ function createStyles(theme) {
     container: { flex: 1, backgroundColor: theme.background.app },
     topBar: { paddingHorizontal: 12, paddingTop: 8 },
     backBtn: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, paddingHorizontal: 4 },
-    backText: { fontSize: 16, fontWeight: '600', color: theme.brand.primary },
-    content: { paddingHorizontal: 20, paddingBottom: 48 },
+    backText: {
+      fontFamily: fontFamily.bold,
+      fontSize: 16,
+      color: theme.brand.primary,
+    },
+    content: { paddingHorizontal: 20, paddingBottom: 40 },
     eyebrow: {
+      fontFamily: fontFamily.bold,
       fontSize: 12,
-      fontWeight: '700',
-      letterSpacing: 1.1,
+      letterSpacing: 1,
       textTransform: 'uppercase',
       color: theme.brand.accent,
       marginBottom: 8,
     },
-    title: { fontSize: 32, fontWeight: '700', color: theme.text.primary, marginBottom: 8 },
-    subtitle: { fontSize: 15, color: theme.text.secondary, lineHeight: 22, marginBottom: 16 },
+    title: {
+      fontFamily: fontFamily.bold,
+      fontSize: 30,
+      letterSpacing: -0.5,
+      color: theme.text.primary,
+      marginBottom: 8,
+    },
+    subtitle: {
+      fontFamily: fontFamily.regular,
+      fontSize: 15,
+      color: theme.text.secondary,
+      lineHeight: 22,
+      marginBottom: 16,
+    },
     search: {
       backgroundColor: theme.background.surface,
-      borderWidth: 1.5,
+      borderWidth: 1,
       borderColor: theme.border.subtle,
-      borderRadius: theme.radius.lg,
-      paddingHorizontal: 16,
+      borderRadius: theme.radius.md,
+      paddingHorizontal: 14,
       paddingVertical: 12,
+      fontFamily: fontFamily.medium,
       fontSize: 15,
       color: theme.text.primary,
       marginBottom: 18,
     },
-    needLabel: {
-      fontSize: 12,
-      fontWeight: '700',
-      letterSpacing: 0.8,
-      textTransform: 'uppercase',
-      color: theme.text.muted,
-      marginBottom: 10,
-    },
-    horizontalScroll: { flexGrow: 0, flexShrink: 0 },
-    needRow: { gap: 8, paddingBottom: 8, marginBottom: 18, alignItems: 'center' },
-    needChip: {
-      paddingHorizontal: 14,
-      paddingVertical: 10,
-      borderRadius: theme.radius.full,
-      backgroundColor: theme.background.surface,
-      borderWidth: 1.5,
-      borderColor: theme.border.subtle,
-      marginRight: 4,
-    },
-    needChipActive: {
-      backgroundColor: theme.brand.primary,
-      borderColor: theme.brand.primary,
-    },
-    needText: { fontSize: 13, fontWeight: '600', color: theme.text.secondary },
-    needTextActive: { color: theme.text.onPrimary },
-    featured: {
-      backgroundColor: theme.brand.primarySoft,
-      borderRadius: theme.radius.xl,
-      borderWidth: 1.5,
-      padding: 18,
-      marginBottom: 28,
-    },
-    featuredEyebrow: {
-      fontSize: 11,
-      fontWeight: '800',
-      letterSpacing: 1,
-      color: theme.brand.accent,
-      textTransform: 'uppercase',
+    grid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 12,
       marginBottom: 8,
     },
-    featuredTitle: { fontSize: 22, fontWeight: '700', color: theme.brand.primary, marginBottom: 8 },
-    featuredBody: { fontSize: 14, color: theme.text.secondary, lineHeight: 21, marginBottom: 12 },
-    featuredMeta: { flexDirection: 'row', alignItems: 'center', marginBottom: 16 },
-    featuredMetaText: { fontSize: 12, fontWeight: '600', color: theme.text.muted },
-    featuredMetaDot: { marginHorizontal: 6, color: theme.text.muted },
-    featuredBtn: {
-      backgroundColor: theme.brand.primary,
-      paddingVertical: 14,
-      borderRadius: theme.radius.md,
-      alignItems: 'center',
-    },
-    featuredBtnText: { color: theme.text.onPrimary, fontWeight: '700', fontSize: 15 },
-    sectionHeader: { marginBottom: 12, marginTop: 4 },
-    sectionTitle: { fontSize: 20, fontWeight: '700', color: theme.text.primary, marginBottom: 4 },
-    sectionSubtitle: { fontSize: 13, color: theme.text.muted, lineHeight: 18 },
-    hList: { gap: 12, paddingBottom: 8, marginBottom: 24 },
-    hCard: {
-      width: 220,
-      padding: 16,
+    gridTile: {
+      width: '47.5%',
       borderRadius: theme.radius.lg,
-      borderWidth: 1.5,
-      marginRight: 4,
+      borderWidth: 1,
+      padding: 14,
+      minHeight: 112,
     },
-    hBadge: {
-      alignSelf: 'flex-start',
-      paddingHorizontal: 8,
-      paddingVertical: 3,
-      borderRadius: theme.radius.full,
+    gridOrb: {
+      width: 34,
+      height: 34,
+      borderRadius: 17,
+      alignItems: 'center',
+      justifyContent: 'center',
       marginBottom: 10,
     },
-    hBadgeText: { fontSize: 10, fontWeight: '800', color: theme.text.onPrimary, letterSpacing: 0.4 },
-    hTitle: { fontSize: 16, fontWeight: '700', marginBottom: 8 },
-    hBody: { fontSize: 13, color: theme.text.secondary, lineHeight: 19, marginBottom: 10, minHeight: 57 },
-    hMeta: { fontSize: 11, fontWeight: '600', color: theme.text.muted, marginBottom: 8 },
-    hCta: { fontSize: 14, fontWeight: '700' },
-    listCard: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      borderRadius: theme.radius.lg,
-      borderWidth: 1.5,
-      paddingVertical: 14,
-      paddingHorizontal: 12,
-      marginBottom: 10,
-      gap: 10,
-    },
-    listAccent: { width: 4, height: 44, borderRadius: 2 },
-    listCopy: { flex: 1 },
-    listMeta: {
-      fontSize: 10,
-      fontWeight: '700',
-      letterSpacing: 0.5,
-      color: theme.text.muted,
+    gridLabel: {
+      fontFamily: fontFamily.bold,
+      fontSize: 16,
       marginBottom: 4,
     },
-    listTitle: { fontSize: 15, fontWeight: '700', color: theme.text.primary, marginBottom: 4 },
-    listHint: { fontSize: 13, color: theme.text.secondary, lineHeight: 18 },
-    empty: { color: theme.text.muted, paddingVertical: 12 },
-    bridgeCard: {
-      marginTop: 16,
-      padding: 18,
-      borderRadius: theme.radius.lg,
-      backgroundColor: theme.brand.wellnessSoft,
-      borderWidth: 1,
-      borderColor: theme.isDark ? theme.colors.green[700] : theme.colors.green[200],
-    },
-    bridgeTitle: { fontSize: 16, fontWeight: '700', color: theme.brand.wellness, marginBottom: 6 },
-    bridgeBody: { fontSize: 13, color: theme.text.secondary, lineHeight: 19, marginBottom: 14 },
-    bridgeBtn: {
-      alignSelf: 'flex-start',
-      backgroundColor: theme.brand.wellness,
-      paddingHorizontal: 16,
-      paddingVertical: 10,
-      borderRadius: theme.radius.md,
-    },
-    bridgeBtnText: { color: theme.text.onPrimary, fontWeight: '700' },
-    modal: { flex: 1, backgroundColor: theme.background.app },
-    modalContent: { paddingHorizontal: 24, paddingTop: 28, paddingBottom: 40 },
-    modalMeta: {
+    gridSub: {
+      fontFamily: fontFamily.medium,
       fontSize: 12,
-      fontWeight: '700',
-      color: theme.brand.accent,
-      textTransform: 'uppercase',
-      letterSpacing: 0.8,
-      marginBottom: 10,
+      color: theme.text.muted,
     },
-    modalTitle: { fontSize: 26, fontWeight: '700', color: theme.text.primary, marginBottom: 16 },
-    modalBody: { fontSize: 16, lineHeight: 26, color: theme.text.secondary, marginBottom: 20 },
-    steps: { marginBottom: 24 },
-    stepsTitle: {
+    clearFilter: { marginBottom: 12, alignSelf: 'flex-start' },
+    clearFilterText: {
+      fontFamily: fontFamily.bold,
       fontSize: 13,
-      fontWeight: '700',
+      color: theme.brand.primary,
+    },
+    featured: {
+      backgroundColor: theme.brand.accent,
+      borderRadius: theme.radius.lg,
+      padding: 18,
+      marginBottom: 24,
+      overflow: 'hidden',
+    },
+    featuredOrb: {
+      position: 'absolute',
+      width: 100,
+      height: 100,
+      borderRadius: 50,
+      backgroundColor: 'rgba(255,255,255,0.28)',
+      right: -20,
+      top: -24,
+    },
+    featuredEyebrow: {
+      fontFamily: fontFamily.bold,
+      fontSize: 11,
       letterSpacing: 0.8,
       textTransform: 'uppercase',
+      color: theme.colors.ink.strong,
+      opacity: 0.7,
+      marginBottom: 6,
+    },
+    featuredTitle: {
+      fontFamily: fontFamily.bold,
+      fontSize: 22,
+      color: theme.colors.ink.strong,
+      marginBottom: 6,
+    },
+    featuredBody: {
+      fontFamily: fontFamily.regular,
+      fontSize: 14,
+      lineHeight: 20,
+      color: theme.colors.ink.soft,
+      marginBottom: 8,
+      maxWidth: '88%',
+    },
+    featuredMeta: {
+      fontFamily: fontFamily.bold,
+      fontSize: 12,
+      color: theme.colors.ink.strong,
+      opacity: 0.75,
+    },
+    sectionTitle: {
+      fontFamily: fontFamily.bold,
+      fontSize: 18,
+      color: theme.text.primary,
+      marginBottom: 12,
+      marginTop: 8,
+    },
+    listRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: theme.background.surface,
+      borderRadius: theme.radius.md,
+      borderWidth: 1,
+      borderColor: theme.border.subtle,
+      paddingVertical: 12,
+      paddingHorizontal: 12,
+      marginBottom: 8,
+    },
+    listOrb: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: 12,
+    },
+    listCopy: { flex: 1 },
+    listTitle: {
+      fontFamily: fontFamily.bold,
+      fontSize: 15,
+      color: theme.text.primary,
+    },
+    listMeta: {
+      fontFamily: fontFamily.medium,
+      fontSize: 12,
+      color: theme.text.muted,
+      marginTop: 2,
+    },
+    empty: {
+      fontFamily: fontFamily.medium,
+      fontSize: 13,
       color: theme.text.muted,
       marginBottom: 12,
     },
-    stepRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 12 },
-    stepNum: {
-      width: 28,
-      height: 28,
-      borderRadius: 14,
-      backgroundColor: theme.brand.primarySoft,
-      alignItems: 'center',
-      justifyContent: 'center',
+    modalBackdrop: {
+      flex: 1,
+      backgroundColor: 'rgba(20,19,19,0.45)',
+      justifyContent: 'flex-end',
     },
-    stepNumText: { fontWeight: '800', color: theme.brand.primary, fontSize: 13 },
-    stepText: { flex: 1, fontSize: 15, lineHeight: 22, color: theme.text.primary, paddingTop: 3 },
-    modalBtn: {
-      backgroundColor: theme.brand.primary,
-      paddingVertical: 14,
-      borderRadius: theme.radius.md,
-      alignItems: 'center',
+    modalCard: {
+      borderBottomLeftRadius: 0,
+      borderBottomRightRadius: 0,
+      padding: 24,
+      paddingBottom: 36,
     },
-    modalBtnText: { color: theme.text.onPrimary, fontWeight: '700', fontSize: 16 },
+    modalTitle: {
+      fontFamily: fontFamily.bold,
+      fontSize: 22,
+      color: theme.text.primary,
+      marginBottom: 10,
+    },
+    modalBody: {
+      fontFamily: fontFamily.regular,
+      fontSize: 15,
+      lineHeight: 22,
+      color: theme.text.secondary,
+      marginBottom: 14,
+    },
+    steps: { marginBottom: 18, gap: 8 },
+    step: {
+      fontFamily: fontFamily.medium,
+      fontSize: 14,
+      color: theme.text.primary,
+      lineHeight: 20,
+    },
   });
 }

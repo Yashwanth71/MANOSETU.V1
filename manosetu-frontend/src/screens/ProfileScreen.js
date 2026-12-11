@@ -10,7 +10,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
-import { useTheme } from '../theme';
+import { useTheme, fontFamily } from '../theme';
 import { MOOD_OPTIONS, GOAL_LABELS, getMoodMeta } from '../data/moodOptions';
 import {
   getNickname,
@@ -112,18 +112,6 @@ export default function ProfileScreen({ navigation }) {
     return 'Rough';
   }, [chartDays]);
 
-  const streak = useMemo(() => {
-    let count = 0;
-    for (let i = 0; i < 14; i += 1) {
-      const d = new Date();
-      d.setDate(d.getDate() - i);
-      const iso = getLocalIsoDate(d);
-      if (moodHistory.some((h) => h.date === iso)) count += 1;
-      else if (i > 0) break;
-    }
-    return count;
-  }, [moodHistory]);
-
   const todayMoodMeta = todayEntry ? getMoodMeta(todayEntry.mood) : null;
   const idHint = userId ? `${userId.slice(0, 8)}…` : 'Guest';
 
@@ -168,11 +156,11 @@ export default function ProfileScreen({ navigation }) {
           </View>
         </View>
 
-        <Text style={styles.sectionTitle}>Wellness dashboard</Text>
+        <Text style={styles.sectionTitle}>Soft progress</Text>
         <View style={styles.statsRow}>
           <View style={[styles.statCard, { borderColor: theme.colors.blue[isDark ? 700 : 200] }]}>
-            <Text style={[styles.statValue, { color: theme.brand.primary }]}>{streak}</Text>
-            <Text style={styles.statLabel}>Day streak</Text>
+            <Text style={[styles.statValue, { color: theme.brand.primary }]}>{moodHistory.length}</Text>
+            <Text style={styles.statLabel}>Check-ins</Text>
           </View>
           <View style={[styles.statCard, { borderColor: theme.colors.orange[isDark ? 700 : 200] }]}>
             <Text style={[styles.statValue, { color: theme.brand.accent }]}>{avgMoodLabel}</Text>
@@ -180,9 +168,9 @@ export default function ProfileScreen({ navigation }) {
           </View>
           <View style={[styles.statCard, { borderColor: theme.colors.green[isDark ? 700 : 200] }]}>
             <Text style={[styles.statValue, { color: theme.brand.wellness }]}>
-              {journalEntries.length}
+              {analytics.chatMessages || 0}
             </Text>
-            <Text style={styles.statLabel}>Journal entries</Text>
+            <Text style={styles.statLabel}>Manas sessions</Text>
           </View>
         </View>
 
@@ -303,7 +291,7 @@ export default function ProfileScreen({ navigation }) {
           <Ionicons name="chevron-forward" size={18} color={theme.text.muted} />
         </TouchableOpacity>
 
-        <Text style={styles.footerNote}>ManoSetu v1 · Local-first · Blue · Orange · Green</Text>
+        <Text style={styles.footerNote}>ManoSetu · Local-first · Cream · Charcoal · Bridge-blue</Text>
       </ScrollView>
     </SafeAreaView>
   );
@@ -320,7 +308,12 @@ function createStyles(theme) {
       paddingTop: 12,
       paddingBottom: 8,
     },
-    screenTitle: { fontSize: 28, fontWeight: '700', color: theme.text.primary },
+    screenTitle: {
+      fontFamily: fontFamily.bold,
+      fontSize: 28,
+      letterSpacing: -0.4,
+      color: theme.text.primary,
+    },
     settingsBtn: {
       width: 40,
       height: 40,
@@ -351,12 +344,35 @@ function createStyles(theme) {
       justifyContent: 'center',
       marginRight: 14,
     },
-    avatarText: { fontSize: 22, fontWeight: '800', color: theme.brand.primary },
+    avatarText: {
+      fontFamily: fontFamily.bold,
+      fontSize: 22,
+      color: theme.brand.primary,
+    },
     headerCopy: { flex: 1 },
-    name: { fontSize: 20, fontWeight: '700', color: theme.text.primary },
-    meta: { fontSize: 13, color: theme.text.muted, marginTop: 2 },
-    todayMood: { fontSize: 13, color: theme.brand.wellness, fontWeight: '600', marginTop: 6 },
-    todayMoodCta: { fontSize: 13, color: theme.brand.primary, fontWeight: '700', marginTop: 6 },
+    name: {
+      fontFamily: fontFamily.bold,
+      fontSize: 20,
+      color: theme.text.primary,
+    },
+    meta: {
+      fontFamily: fontFamily.medium,
+      fontSize: 13,
+      color: theme.text.muted,
+      marginTop: 2,
+    },
+    todayMood: {
+      fontFamily: fontFamily.medium,
+      fontSize: 13,
+      color: theme.brand.wellness,
+      marginTop: 6,
+    },
+    todayMoodCta: {
+      fontFamily: fontFamily.bold,
+      fontSize: 13,
+      color: theme.brand.primary,
+      marginTop: 6,
+    },
     sectionHeaderRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -364,14 +380,18 @@ function createStyles(theme) {
       marginBottom: 10,
     },
     sectionTitle: {
+      fontFamily: fontFamily.bold,
       fontSize: 12,
-      fontWeight: '700',
       letterSpacing: 1,
       textTransform: 'uppercase',
       color: theme.text.muted,
       marginBottom: 10,
     },
-    sectionLink: { fontSize: 13, fontWeight: '700', color: theme.brand.primary },
+    sectionLink: {
+      fontFamily: fontFamily.bold,
+      fontSize: 13,
+      color: theme.brand.primary,
+    },
     statsRow: { flexDirection: 'row', gap: 10, marginBottom: 12 },
     statCard: {
       flex: 1,
@@ -379,11 +399,21 @@ function createStyles(theme) {
       borderRadius: theme.radius.md,
       paddingVertical: 14,
       paddingHorizontal: 10,
-      borderWidth: 1.5,
+      borderWidth: 1,
+      borderColor: theme.border.subtle,
       alignItems: 'center',
     },
-    statValue: { fontSize: 19, fontWeight: '800', marginBottom: 4 },
-    statLabel: { fontSize: 11, color: theme.text.muted, fontWeight: '600', textAlign: 'center' },
+    statValue: {
+      fontFamily: fontFamily.bold,
+      fontSize: 19,
+      marginBottom: 4,
+    },
+    statLabel: {
+      fontFamily: fontFamily.medium,
+      fontSize: 11,
+      color: theme.text.muted,
+      textAlign: 'center',
+    },
     chartCard: {
       backgroundColor: theme.background.surface,
       borderRadius: theme.radius.lg,
@@ -398,8 +428,16 @@ function createStyles(theme) {
       alignItems: 'center',
       marginBottom: 16,
     },
-    chartTitle: { fontSize: 16, fontWeight: '700', color: theme.text.primary },
-    chartHint: { fontSize: 12, color: theme.text.muted },
+    chartTitle: {
+      fontFamily: fontFamily.bold,
+      fontSize: 16,
+      color: theme.text.primary,
+    },
+    chartHint: {
+      fontFamily: fontFamily.medium,
+      fontSize: 12,
+      color: theme.text.muted,
+    },
     chartRow: {
       flexDirection: 'row',
       alignItems: 'flex-end',
@@ -409,20 +447,38 @@ function createStyles(theme) {
     },
     barCol: { alignItems: 'center', flex: 1 },
     bar: { width: 18, borderRadius: 6, marginBottom: 8 },
-    barLabel: { fontSize: 11, color: theme.text.muted, fontWeight: '600' },
+    barLabel: {
+      fontFamily: fontFamily.medium,
+      fontSize: 11,
+      color: theme.text.muted,
+    },
     legendRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
     legendItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
     legendDot: { width: 8, height: 8, borderRadius: 4 },
-    legendText: { fontSize: 11, color: theme.text.muted },
+    legendText: {
+      fontFamily: fontFamily.medium,
+      fontSize: 11,
+      color: theme.text.muted,
+    },
     quickRow: { flexDirection: 'row', gap: 10, marginBottom: 14 },
     quickCard: {
       flex: 1,
       borderRadius: theme.radius.lg,
       padding: 14,
       gap: 4,
+      borderWidth: 1,
+      borderColor: theme.border.subtle,
     },
-    quickTitle: { fontSize: 15, fontWeight: '700', marginTop: 4 },
-    quickSub: { fontSize: 12, color: theme.text.secondary },
+    quickTitle: {
+      fontFamily: fontFamily.bold,
+      fontSize: 15,
+      marginTop: 4,
+    },
+    quickSub: {
+      fontFamily: fontFamily.regular,
+      fontSize: 12,
+      color: theme.text.secondary,
+    },
     activityCard: {
       backgroundColor: theme.background.surface,
       borderRadius: theme.radius.lg,
@@ -440,8 +496,16 @@ function createStyles(theme) {
       borderBottomColor: theme.border.subtle,
     },
     activityRowLast: { borderBottomWidth: 0 },
-    activityLabel: { fontSize: 14, color: theme.text.secondary },
-    activityValue: { fontSize: 15, fontWeight: '700', color: theme.text.primary },
+    activityLabel: {
+      fontFamily: fontFamily.regular,
+      fontSize: 14,
+      color: theme.text.secondary,
+    },
+    activityValue: {
+      fontFamily: fontFamily.bold,
+      fontSize: 15,
+      color: theme.text.primary,
+    },
     goalsWrap: { marginBottom: 20 },
     goalChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     goalChip: {
@@ -450,10 +514,19 @@ function createStyles(theme) {
       paddingVertical: 8,
       borderRadius: theme.radius.full,
       borderWidth: 1,
-      borderColor: theme.isDark ? theme.colors.green[700] : theme.colors.green[200],
+      borderColor: theme.border.subtle,
     },
-    goalChipText: { fontSize: 13, fontWeight: '600', color: theme.brand.wellness },
-    emptyGoals: { fontSize: 13, color: theme.text.muted, lineHeight: 19 },
+    goalChipText: {
+      fontFamily: fontFamily.medium,
+      fontSize: 13,
+      color: theme.brand.wellness,
+    },
+    emptyGoals: {
+      fontFamily: fontFamily.regular,
+      fontSize: 13,
+      color: theme.text.muted,
+      lineHeight: 19,
+    },
     settingsNavCard: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -473,9 +546,19 @@ function createStyles(theme) {
       justifyContent: 'center',
     },
     settingsNavCopy: { flex: 1 },
-    settingsNavTitle: { fontSize: 15, fontWeight: '700', color: theme.text.primary },
-    settingsNavSub: { fontSize: 13, color: theme.text.muted, marginTop: 2 },
+    settingsNavTitle: {
+      fontFamily: fontFamily.bold,
+      fontSize: 15,
+      color: theme.text.primary,
+    },
+    settingsNavSub: {
+      fontFamily: fontFamily.medium,
+      fontSize: 13,
+      color: theme.text.muted,
+      marginTop: 2,
+    },
     footerNote: {
+      fontFamily: fontFamily.medium,
       textAlign: 'center',
       marginTop: 18,
       fontSize: 12,
