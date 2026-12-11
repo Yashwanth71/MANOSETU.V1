@@ -1,20 +1,26 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, ActivityIndicator, StyleSheet, Text, TouchableOpacity } from 'react-native';
+import { View, ActivityIndicator, StyleSheet, Text, TouchableOpacity, Platform } from 'react-native';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NavigationContainer, DefaultTheme, DarkTheme } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 
-import { getUserId, getOnboardingStatus, saveUserId } from './src/storage/secureStore';
+import {
+  getUserId,
+  getOnboardingStatus,
+  saveUserId,
+  saveSessionMode,
+} from './src/storage/secureStore';
 import { AuthService } from './src/services/authService';
 import { ThemeProvider, useTheme } from './src/theme';
 
 import OnboardingScreen from './src/screens/OnboardingScreen';
 import HomeStack from './src/navigation/HomeStack';
+import ProfileStack from './src/navigation/ProfileStack';
 import ChatScreen from './src/screens/ChatScreen';
 import CommunityScreen from './src/screens/CommunityScreen';
 import TherapyScreen from './src/screens/TherapyScreen';
-import ProfileScreen from './src/screens/ProfileScreen';
 
 const Tab = createBottomTabNavigator();
 
@@ -28,6 +34,7 @@ const TAB_ICONS = {
 
 function AppShell() {
   const { theme, isDark } = useTheme();
+  const insets = useSafeAreaInsets();
   const styles = useMemo(() => createSplashStyles(theme), [theme]);
 
   const [isBooting, setIsBooting] = useState(true);
@@ -36,24 +43,27 @@ function AppShell() {
   const [needsOnboarding, setNeedsOnboarding] = useState(false);
   const [navKey, setNavKey] = useState(0);
 
-  const bootSequence = useCallback(async () => {
+  const bootSequence = useCallback(async ({ skipRemoteAuth = false } = {}) => {
     setIsBooting(true);
     setBootError(null);
     try {
       const existingUserId = await getUserId();
 
       if (existingUserId) {
-        console.log('✅ Session found in memory:', existingUserId);
         setIsAuthenticated(true);
       } else {
-        console.log('⚠️ No session found. Reaching out to FastAPI backend...');
-        try {
-          await AuthService.initializeAnonymousSession();
-          console.log('✅ New anonymous session created and saved.');
-        } catch (authError) {
-          console.warn('Auth backend unavailable, using local guest session.', authError?.message);
+        if (!skipRemoteAuth) {
+          try {
+            await AuthService.initializeAnonymousSession({ timeoutMs: 2500 });
+          } catch {
+            const guestId = `guest-${Date.now()}`;
+            await saveUserId(guestId);
+            await saveSessionMode('offline');
+          }
+        } else {
           const guestId = `guest-${Date.now()}`;
           await saveUserId(guestId);
+          await saveSessionMode('offline');
         }
         setIsAuthenticated(true);
       }
@@ -61,7 +71,7 @@ function AppShell() {
       const onboarded = await getOnboardingStatus();
       setNeedsOnboarding(onboarded !== 'true');
     } catch (error) {
-      console.error('🚨 Critical Boot Error.', error);
+      console.warn('Boot recovery needed:', error?.message);
       setBootError('We could not wake ManoSetu. Check your connection and try again.');
     } finally {
       setIsBooting(false);
@@ -77,7 +87,7 @@ function AppShell() {
       setIsAuthenticated(false);
       setNeedsOnboarding(!!wipeProfile);
       setNavKey((k) => k + 1);
-      await bootSequence();
+      await bootSequence({ skipRemoteAuth: true });
     },
     [bootSequence]
   );
@@ -96,6 +106,11 @@ function AppShell() {
     }),
     [isDark, theme]
   );
+
+  // Respect the device bottom home indicator and give BottomTabItem enough inner
+  // height (24px icon + 14px label + item padding) so labels never clip on iOS/Android/Web.
+  const tabBarBottomPadding = Platform.OS === 'web' ? 8 : Math.max(insets.bottom, 8);
+  const tabBarHeight = 64 + tabBarBottomPadding;
 
   if (isBooting) {
     return (
@@ -117,7 +132,7 @@ function AppShell() {
         <StatusBar style={isDark ? 'light' : 'dark'} />
         <Text style={styles.splashBrand}>ManoSetu</Text>
         <Text style={styles.errorText}>{bootError}</Text>
-        <TouchableOpacity style={styles.retryBtn} onPress={bootSequence}>
+        <TouchableOpacity style={styles.retryBtn} onPress={() => bootSequence()}>
           <Text style={styles.retryText}>Try again</Text>
         </TouchableOpacity>
       </View>
@@ -139,42 +154,51 @@ function AppShell() {
       <Tab.Navigator
         screenOptions={({ route }) => ({
           headerShown: false,
+          tabBarHideOnKeyboard: true,
           tabBarActiveTintColor: theme.brand.primary,
           tabBarInactiveTintColor: theme.text.muted,
           tabBarStyle: {
             backgroundColor: theme.background.surface,
             borderTopColor: theme.border.subtle,
-            paddingTop: 4,
-            height: 62,
+            borderTopWidth: 1,
+            height: tabBarHeight,
+            paddingTop: 6,
+            paddingBottom: tabBarBottomPadding,
+          },
+          tabBarItemStyle: {
+            paddingVertical: 0,
+            justifyContent: 'center',
+          },
+          tabBarIconStyle: {
+            width: 28,
+            height: 24,
           },
           tabBarLabelStyle: {
             fontSize: 11,
             fontWeight: '600',
-            marginBottom: 6,
+            lineHeight: 14,
+            marginTop: 2,
           },
-          tabBarIcon: ({ focused, color, size }) => {
+          tabBarIcon: ({ focused, color }) => {
             const icons = TAB_ICONS[route.name] || { focused: 'ellipse', idle: 'ellipse-outline' };
             return (
               <Ionicons
                 name={focused ? icons.focused : icons.idle}
-                size={size}
+                size={21}
                 color={color}
               />
             );
           },
         })}
       >
-        {/*
-          Primary nav keeps Community (Amaha peer path), not Explore.
-          Explore / Library already exists in the ManoSetu product version and
-          lives nested under Home — see HomeStack → Explore.
-        */}
-        <Tab.Screen name="Home" component={HomeStack} />
+        <Tab.Screen name="Home" options={{ popToTopOnBlur: true }}>
+          {() => <HomeStack onSessionReset={handleSessionReset} />}
+        </Tab.Screen>
         <Tab.Screen name="Manas AI" component={ChatScreen} />
         <Tab.Screen name="Community" component={CommunityScreen} />
         <Tab.Screen name="Therapy" component={TherapyScreen} />
-        <Tab.Screen name="Profile">
-          {() => <ProfileScreen onSessionReset={handleSessionReset} />}
+        <Tab.Screen name="Profile" options={{ popToTopOnBlur: true }}>
+          {() => <ProfileStack onSessionReset={handleSessionReset} />}
         </Tab.Screen>
       </Tab.Navigator>
     </NavigationContainer>
@@ -183,9 +207,11 @@ function AppShell() {
 
 export default function App() {
   return (
-    <ThemeProvider>
-      <AppShell />
-    </ThemeProvider>
+    <SafeAreaProvider>
+      <ThemeProvider>
+        <AppShell />
+      </ThemeProvider>
+    </SafeAreaProvider>
   );
 }
 

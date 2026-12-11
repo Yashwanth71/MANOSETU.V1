@@ -3,38 +3,25 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   ScrollView,
   TouchableOpacity,
-  Switch,
   RefreshControl,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme';
-import { showAlert } from '../utils/alert';
+import { MOOD_OPTIONS, GOAL_LABELS, getMoodMeta } from '../data/moodOptions';
 import {
   getNickname,
   getUserId,
   getGoals,
   getMoodHistory,
-  getTodayMood,
+  getTodayMoodEntry,
+  getJournalEntries,
   getAnalytics,
-  clearAllUserData,
-  clearSessionKeepProfilePrefs,
-  saveThemeMode,
+  getLocalIsoDate,
 } from '../storage/secureStore';
-
-const GOAL_LABELS = {
-  stress: 'Ease stress',
-  anxiety: 'Calm anxiety',
-  sleep: 'Sleep better',
-  mood: 'Lift mood',
-  focus: 'Stay focused',
-  talk: 'Talk it out',
-};
-
-const MOOD_SCORE = { great: 4, okay: 3, low: 2, rough: 1 };
 
 function weekdayLabel(isoDate) {
   const d = new Date(`${isoDate}T12:00:00`);
@@ -42,39 +29,44 @@ function weekdayLabel(isoDate) {
 }
 
 /**
- * Profile hub: analytics dashboard, settings (dark theme), logout, delete data.
+ * Profile hub: wellness dashboard, 7-day mood trend, journal summary,
+ * and quick navigation to the dedicated Settings screen.
  */
-export default function ProfileScreen({ onSessionReset }) {
-  const { theme, isDark, setMode } = useTheme();
+export default function ProfileScreen({ navigation }) {
+  const { theme, isDark } = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   const [nickname, setNickname] = useState('Friend');
   const [userId, setUserId] = useState('');
   const [goals, setGoals] = useState([]);
   const [moodHistory, setMoodHistory] = useState([]);
-  const [todayMood, setTodayMood] = useState(null);
+  const [todayEntry, setTodayEntry] = useState(null);
+  const [journalEntries, setJournalEntries] = useState([]);
   const [analytics, setAnalytics] = useState({
     chatMessages: 0,
     roomsJoined: 0,
     bookingsRequested: 0,
     checkIns: 0,
+    journalEntries: 0,
   });
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
-    const [name, id, savedGoals, history, mood, stats] = await Promise.all([
+    const [name, id, savedGoals, history, mood, journal, stats] = await Promise.all([
       getNickname(),
       getUserId(),
       getGoals(),
       getMoodHistory(),
-      getTodayMood(),
+      getTodayMoodEntry(),
+      getJournalEntries(),
       getAnalytics(),
     ]);
     setNickname(name || 'Friend');
     setUserId(id || '');
     setGoals(savedGoals || []);
     setMoodHistory(history || []);
-    setTodayMood(mood);
+    setTodayEntry(mood);
+    setJournalEntries(journal || []);
     setAnalytics(stats);
   }, []);
 
@@ -95,13 +87,15 @@ export default function ProfileScreen({ onSessionReset }) {
     for (let i = 6; i >= 0; i -= 1) {
       const d = new Date();
       d.setDate(d.getDate() - i);
-      const iso = d.toISOString().slice(0, 10);
-      const entry = moodHistory.find((h) => h.date === iso);
+      const iso = getLocalIsoDate(d);
+      const dayMatches = moodHistory.filter((h) => h.date === iso);
+      const latest = dayMatches.length ? dayMatches[dayMatches.length - 1] : null;
+      const meta = latest ? getMoodMeta(latest.mood) : null;
       days.push({
         date: iso,
         label: weekdayLabel(iso),
-        mood: entry?.mood || null,
-        score: entry ? MOOD_SCORE[entry.mood] || 0 : 0,
+        mood: latest?.mood || null,
+        score: meta?.score || 0,
       });
     }
     return days;
@@ -111,7 +105,8 @@ export default function ProfileScreen({ onSessionReset }) {
     const scored = chartDays.filter((d) => d.score > 0);
     if (!scored.length) return '—';
     const avg = scored.reduce((sum, d) => sum + d.score, 0) / scored.length;
-    if (avg >= 3.5) return 'Great';
+    if (avg >= 4.5) return 'Great';
+    if (avg >= 3.5) return 'Calm';
     if (avg >= 2.5) return 'Okay';
     if (avg >= 1.5) return 'Low';
     return 'Rough';
@@ -122,62 +117,38 @@ export default function ProfileScreen({ onSessionReset }) {
     for (let i = 0; i < 14; i += 1) {
       const d = new Date();
       d.setDate(d.getDate() - i);
-      const iso = d.toISOString().slice(0, 10);
+      const iso = getLocalIsoDate(d);
       if (moodHistory.some((h) => h.date === iso)) count += 1;
       else if (i > 0) break;
     }
     return count;
   }, [moodHistory]);
 
-  const onToggleDark = async (value) => {
-    await setMode(value ? 'dark' : 'light');
-  };
-
-  const onLogout = () => {
-    showAlert(
-      'Log out',
-      'End this anonymous session? You can start a fresh guest session. Local preferences stay unless you delete data.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Log out',
-          onPress: async () => {
-            await clearSessionKeepProfilePrefs();
-            onSessionReset?.({ wipeProfile: false });
-          },
-        },
-      ]
-    );
-  };
-
-  const onDeleteData = () => {
-    showAlert(
-      'Delete all data',
-      'This permanently clears nickname, goals, moods, screening status, and session from this device. This cannot be undone.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete everything',
-          onPress: async () => {
-            const keepDark = isDark;
-            await clearAllUserData({ keepTheme: false });
-            if (keepDark) await saveThemeMode('dark');
-            onSessionReset?.({ wipeProfile: true });
-          },
-        },
-      ]
-    );
-  };
-
+  const todayMoodMeta = todayEntry ? getMoodMeta(todayEntry.mood) : null;
   const idHint = userId ? `${userId.slice(0, 8)}…` : 'Guest';
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top']}>
+      <View style={styles.screenHeader}>
+        <Text style={styles.screenTitle}>Profile</Text>
+        <TouchableOpacity
+          style={styles.settingsBtn}
+          onPress={() => navigation.navigate('Settings')}
+          accessibilityLabel="Open Settings"
+        >
+          <Ionicons name="settings-outline" size={22} color={theme.text.primary} />
+        </TouchableOpacity>
+      </View>
+
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.brand.primary} />
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={theme.brand.primary}
+          />
         }
       >
         <View style={styles.headerCard}>
@@ -187,10 +158,12 @@ export default function ProfileScreen({ onSessionReset }) {
           <View style={styles.headerCopy}>
             <Text style={styles.name}>{nickname}</Text>
             <Text style={styles.meta}>Anonymous · {idHint}</Text>
-            {todayMood ? (
-              <Text style={styles.todayMood}>Today’s mood: {todayMood}</Text>
+            {todayMoodMeta ? (
+              <Text style={styles.todayMood}>Today’s mood: {todayMoodMeta.label}</Text>
             ) : (
-              <Text style={styles.todayMoodMuted}>No mood logged yet today</Text>
+              <TouchableOpacity onPress={() => navigation.navigate('MoodCheckIn')}>
+                <Text style={styles.todayMoodCta}>Log today’s mood →</Text>
+              </TouchableOpacity>
             )}
           </View>
         </View>
@@ -206,8 +179,10 @@ export default function ProfileScreen({ onSessionReset }) {
             <Text style={styles.statLabel}>7-day mood</Text>
           </View>
           <View style={[styles.statCard, { borderColor: theme.colors.green[isDark ? 700 : 200] }]}>
-            <Text style={[styles.statValue, { color: theme.brand.wellness }]}>{goals.length}</Text>
-            <Text style={styles.statLabel}>Active goals</Text>
+            <Text style={[styles.statValue, { color: theme.brand.wellness }]}>
+              {journalEntries.length}
+            </Text>
+            <Text style={styles.statLabel}>Journal entries</Text>
           </View>
         </View>
 
@@ -218,7 +193,7 @@ export default function ProfileScreen({ onSessionReset }) {
           </View>
           <View style={styles.chartRow}>
             {chartDays.map((day) => {
-              const height = day.score ? 18 + day.score * 18 : 8;
+              const height = day.score ? 14 + day.score * 15 : 8;
               const color = day.mood
                 ? theme.chart[day.mood] || theme.brand.primary
                 : theme.chart.track;
@@ -231,17 +206,50 @@ export default function ProfileScreen({ onSessionReset }) {
             })}
           </View>
           <View style={styles.legendRow}>
-            {['great', 'okay', 'low', 'rough'].map((m) => (
-              <View key={m} style={styles.legendItem}>
-                <View style={[styles.legendDot, { backgroundColor: theme.chart[m] }]} />
-                <Text style={styles.legendText}>{m}</Text>
+            {MOOD_OPTIONS.map((m) => (
+              <View key={m.id} style={styles.legendItem}>
+                <View style={[styles.legendDot, { backgroundColor: theme.chart[m.id] }]} />
+                <Text style={styles.legendText}>{m.label}</Text>
               </View>
             ))}
           </View>
         </View>
 
+        <View style={styles.quickRow}>
+          <TouchableOpacity
+            style={[styles.quickCard, { backgroundColor: theme.brand.primarySoft }]}
+            onPress={() => navigation.navigate('MoodCheckIn')}
+            activeOpacity={0.85}
+          >
+            <Ionicons name="happy-outline" size={20} color={theme.brand.primary} />
+            <Text style={[styles.quickTitle, { color: theme.brand.primary }]}>Mood check-in</Text>
+            <Text style={styles.quickSub}>Log feeling & triggers</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.quickCard, { backgroundColor: theme.brand.accentSoft }]}
+            onPress={() => navigation.navigate('Journal')}
+            activeOpacity={0.85}
+          >
+            <Ionicons name="book-outline" size={20} color={theme.brand.accent} />
+            <Text style={[styles.quickTitle, { color: theme.brand.accent }]}>Journal</Text>
+            <Text style={styles.quickSub}>
+              {journalEntries.length
+                ? `${journalEntries.length} saved notes`
+                : 'Start your first note'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+
         <View style={styles.activityCard}>
           <Text style={styles.chartTitle}>Activity</Text>
+          <View style={styles.activityRow}>
+            <Text style={styles.activityLabel}>Mood check-ins</Text>
+            <Text style={styles.activityValue}>{moodHistory.length}</Text>
+          </View>
+          <View style={styles.activityRow}>
+            <Text style={styles.activityLabel}>Journal reflections</Text>
+            <Text style={styles.activityValue}>{journalEntries.length}</Text>
+          </View>
           <View style={styles.activityRow}>
             <Text style={styles.activityLabel}>Manas messages</Text>
             <Text style={styles.activityValue}>{analytics.chatMessages}</Text>
@@ -250,19 +258,20 @@ export default function ProfileScreen({ onSessionReset }) {
             <Text style={styles.activityLabel}>Rooms joined</Text>
             <Text style={styles.activityValue}>{analytics.roomsJoined}</Text>
           </View>
-          <View style={styles.activityRow}>
+          <View style={[styles.activityRow, styles.activityRowLast]}>
             <Text style={styles.activityLabel}>Therapy requests</Text>
             <Text style={styles.activityValue}>{analytics.bookingsRequested}</Text>
           </View>
-          <View style={[styles.activityRow, styles.activityRowLast]}>
-            <Text style={styles.activityLabel}>Check-ins completed</Text>
-            <Text style={styles.activityValue}>{analytics.checkIns || (moodHistory.length ? 1 : 0)}</Text>
-          </View>
         </View>
 
-        {goals.length > 0 && (
-          <View style={styles.goalsWrap}>
+        <View style={styles.goalsWrap}>
+          <View style={styles.sectionHeaderRow}>
             <Text style={styles.sectionTitle}>Focusing on</Text>
+            <TouchableOpacity onPress={() => navigation.navigate('Settings')}>
+              <Text style={styles.sectionLink}>Edit</Text>
+            </TouchableOpacity>
+          </View>
+          {goals.length > 0 ? (
             <View style={styles.goalChips}>
               {goals.map((g) => (
                 <View key={g} style={styles.goalChip}>
@@ -270,47 +279,28 @@ export default function ProfileScreen({ onSessionReset }) {
                 </View>
               ))}
             </View>
-          </View>
-        )}
-
-        <Text style={styles.sectionTitle}>Settings</Text>
-        <View style={styles.settingsCard}>
-          <View style={styles.settingRow}>
-            <View style={styles.settingCopy}>
-              <Text style={styles.settingTitle}>Dark theme</Text>
-              <Text style={styles.settingSub}>Easier on the eyes at night</Text>
-            </View>
-            <Switch
-              value={isDark}
-              onValueChange={onToggleDark}
-              trackColor={{ false: theme.border.strong, true: theme.colors.blue[400] }}
-              thumbColor={isDark ? theme.brand.primary : theme.background.surface}
-            />
-          </View>
-          <View style={[styles.settingRow, styles.settingRowLast]}>
-            <View style={styles.settingCopy}>
-              <Text style={styles.settingTitle}>Privacy</Text>
-              <Text style={styles.settingSub}>Sessions stay anonymous on this device</Text>
-            </View>
-            <Ionicons name="shield-checkmark-outline" size={22} color={theme.brand.wellness} />
-          </View>
+          ) : (
+            <Text style={styles.emptyGoals}>
+              No goals selected yet. Tap Edit to personalise your focus areas.
+            </Text>
+          )}
         </View>
 
-        <Text style={styles.sectionTitle}>Account</Text>
-        <TouchableOpacity style={styles.actionBtn} onPress={onLogout} activeOpacity={0.85}>
-          <Ionicons name="log-out-outline" size={20} color={theme.brand.primary} />
-          <View style={styles.actionCopy}>
-            <Text style={styles.actionTitle}>Log out</Text>
-            <Text style={styles.actionSub}>End session and start a fresh guest login</Text>
+        <TouchableOpacity
+          style={styles.settingsNavCard}
+          onPress={() => navigation.navigate('Settings')}
+          activeOpacity={0.85}
+        >
+          <View style={styles.settingsNavIcon}>
+            <Ionicons name="options-outline" size={20} color={theme.brand.primary} />
           </View>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={[styles.actionBtn, styles.dangerBtn]} onPress={onDeleteData} activeOpacity={0.85}>
-          <Ionicons name="trash-outline" size={20} color={theme.crisis.text} />
-          <View style={styles.actionCopy}>
-            <Text style={[styles.actionTitle, { color: theme.crisis.text }]}>Delete data</Text>
-            <Text style={styles.actionSub}>Wipe moods, goals, and local profile forever</Text>
+          <View style={styles.settingsNavCopy}>
+            <Text style={styles.settingsNavTitle}>Settings & account</Text>
+            <Text style={styles.settingsNavSub}>
+              Nickname, goals, dark theme, reminders, privacy & data
+            </Text>
           </View>
+          <Ionicons name="chevron-forward" size={18} color={theme.text.muted} />
         </TouchableOpacity>
 
         <Text style={styles.footerNote}>ManoSetu v1 · Local-first · Blue · Orange · Green</Text>
@@ -322,7 +312,26 @@ export default function ProfileScreen({ onSessionReset }) {
 function createStyles(theme) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: theme.background.app },
-    content: { padding: 20, paddingBottom: 40 },
+    screenHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 20,
+      paddingTop: 12,
+      paddingBottom: 8,
+    },
+    screenTitle: { fontSize: 28, fontWeight: '700', color: theme.text.primary },
+    settingsBtn: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      backgroundColor: theme.background.surface,
+      borderWidth: 1,
+      borderColor: theme.border.subtle,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    content: { padding: 20, paddingTop: 10, paddingBottom: 32 },
     headerCard: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -331,12 +340,12 @@ function createStyles(theme) {
       padding: 16,
       borderWidth: 1,
       borderColor: theme.border.subtle,
-      marginBottom: 24,
+      marginBottom: 22,
     },
     avatar: {
-      width: 56,
-      height: 56,
-      borderRadius: 28,
+      width: 54,
+      height: 54,
+      borderRadius: 27,
       backgroundColor: theme.brand.primarySoft,
       alignItems: 'center',
       justifyContent: 'center',
@@ -344,19 +353,25 @@ function createStyles(theme) {
     },
     avatarText: { fontSize: 22, fontWeight: '800', color: theme.brand.primary },
     headerCopy: { flex: 1 },
-    name: { fontSize: 22, fontWeight: '700', color: theme.text.primary },
+    name: { fontSize: 20, fontWeight: '700', color: theme.text.primary },
     meta: { fontSize: 13, color: theme.text.muted, marginTop: 2 },
     todayMood: { fontSize: 13, color: theme.brand.wellness, fontWeight: '600', marginTop: 6 },
-    todayMoodMuted: { fontSize: 13, color: theme.text.muted, marginTop: 6 },
+    todayMoodCta: { fontSize: 13, color: theme.brand.primary, fontWeight: '700', marginTop: 6 },
+    sectionHeaderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 10,
+    },
     sectionTitle: {
-      fontSize: 13,
+      fontSize: 12,
       fontWeight: '700',
       letterSpacing: 1,
       textTransform: 'uppercase',
       color: theme.text.muted,
-      marginBottom: 12,
-      marginTop: 4,
+      marginBottom: 10,
     },
+    sectionLink: { fontSize: 13, fontWeight: '700', color: theme.brand.primary },
     statsRow: { flexDirection: 'row', gap: 10, marginBottom: 12 },
     statCard: {
       flex: 1,
@@ -367,7 +382,7 @@ function createStyles(theme) {
       borderWidth: 1.5,
       alignItems: 'center',
     },
-    statValue: { fontSize: 20, fontWeight: '800', marginBottom: 4 },
+    statValue: { fontSize: 19, fontWeight: '800', marginBottom: 4 },
     statLabel: { fontSize: 11, color: theme.text.muted, fontWeight: '600', textAlign: 'center' },
     chartCard: {
       backgroundColor: theme.background.surface,
@@ -389,7 +404,7 @@ function createStyles(theme) {
       flexDirection: 'row',
       alignItems: 'flex-end',
       justifyContent: 'space-between',
-      height: 100,
+      height: 104,
       marginBottom: 12,
     },
     barCol: { alignItems: 'center', flex: 1 },
@@ -398,7 +413,16 @@ function createStyles(theme) {
     legendRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
     legendItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
     legendDot: { width: 8, height: 8, borderRadius: 4 },
-    legendText: { fontSize: 11, color: theme.text.muted, textTransform: 'capitalize' },
+    legendText: { fontSize: 11, color: theme.text.muted },
+    quickRow: { flexDirection: 'row', gap: 10, marginBottom: 14 },
+    quickCard: {
+      flex: 1,
+      borderRadius: theme.radius.lg,
+      padding: 14,
+      gap: 4,
+    },
+    quickTitle: { fontSize: 15, fontWeight: '700', marginTop: 4 },
+    quickSub: { fontSize: 12, color: theme.text.secondary },
     activityCard: {
       backgroundColor: theme.background.surface,
       borderRadius: theme.radius.lg,
@@ -418,8 +442,8 @@ function createStyles(theme) {
     activityRowLast: { borderBottomWidth: 0 },
     activityLabel: { fontSize: 14, color: theme.text.secondary },
     activityValue: { fontSize: 15, fontWeight: '700', color: theme.text.primary },
-    goalsWrap: { marginBottom: 16 },
-    goalChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 },
+    goalsWrap: { marginBottom: 20 },
+    goalChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     goalChip: {
       backgroundColor: theme.brand.wellnessSoft,
       paddingHorizontal: 12,
@@ -429,48 +453,31 @@ function createStyles(theme) {
       borderColor: theme.isDark ? theme.colors.green[700] : theme.colors.green[200],
     },
     goalChipText: { fontSize: 13, fontWeight: '600', color: theme.brand.wellness },
-    settingsCard: {
-      backgroundColor: theme.background.surface,
-      borderRadius: theme.radius.lg,
-      borderWidth: 1,
-      borderColor: theme.border.subtle,
-      marginBottom: 20,
-      overflow: 'hidden',
-    },
-    settingRow: {
+    emptyGoals: { fontSize: 13, color: theme.text.muted, lineHeight: 19 },
+    settingsNavCard: {
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: 16,
-      paddingVertical: 14,
-      borderBottomWidth: 1,
-      borderBottomColor: theme.border.subtle,
-    },
-    settingRowLast: { borderBottomWidth: 0 },
-    settingCopy: { flex: 1, paddingRight: 12 },
-    settingTitle: { fontSize: 15, fontWeight: '700', color: theme.text.primary },
-    settingSub: { fontSize: 13, color: theme.text.muted, marginTop: 2 },
-    actionBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 12,
       backgroundColor: theme.background.surface,
       borderRadius: theme.radius.lg,
       padding: 16,
       borderWidth: 1,
       borderColor: theme.border.subtle,
-      marginBottom: 10,
+      gap: 12,
     },
-    dangerBtn: {
-      borderColor: theme.crisis.border,
-      backgroundColor: theme.crisis.soft,
+    settingsNavIcon: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      backgroundColor: theme.brand.primarySoft,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
-    actionCopy: { flex: 1 },
-    actionTitle: { fontSize: 15, fontWeight: '700', color: theme.text.primary },
-    actionSub: { fontSize: 13, color: theme.text.muted, marginTop: 2 },
+    settingsNavCopy: { flex: 1 },
+    settingsNavTitle: { fontSize: 15, fontWeight: '700', color: theme.text.primary },
+    settingsNavSub: { fontSize: 13, color: theme.text.muted, marginTop: 2 },
     footerNote: {
       textAlign: 'center',
-      marginTop: 16,
+      marginTop: 18,
       fontSize: 12,
       color: theme.text.muted,
     },
