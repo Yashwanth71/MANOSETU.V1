@@ -7,7 +7,22 @@ const SCREENED_KEY = 'MANOSETU_IS_SCREENED';
 const ONBOARDED_KEY = 'MANOSETU_ONBOARDED';
 const GOALS_KEY = 'MANOSETU_GOALS';
 const MOOD_KEY = 'MANOSETU_TODAY_MOOD';
+const MOOD_HISTORY_KEY = 'MANOSETU_MOOD_HISTORY';
 const NICKNAME_KEY = 'MANOSETU_NICKNAME';
+const THEME_KEY = 'MANOSETU_THEME_MODE';
+const ANALYTICS_KEY = 'MANOSETU_ANALYTICS';
+
+const ALL_KEYS = [
+  USER_ID_KEY,
+  SCREENED_KEY,
+  ONBOARDED_KEY,
+  GOALS_KEY,
+  MOOD_KEY,
+  MOOD_HISTORY_KEY,
+  NICKNAME_KEY,
+  THEME_KEY,
+  ANALYTICS_KEY,
+];
 
 /** Web/dev fallback when SecureStore is unavailable */
 const memoryStore = new Map();
@@ -98,8 +113,16 @@ export const getGoals = async () => {
 };
 
 export const saveTodayMood = async (mood) => {
-  const payload = { mood, date: new Date().toISOString().slice(0, 10) };
+  const date = new Date().toISOString().slice(0, 10);
+  const payload = { mood, date };
   await setItem(MOOD_KEY, JSON.stringify(payload));
+
+  const history = await getMoodHistory();
+  const withoutToday = history.filter((entry) => entry.date !== date);
+  withoutToday.push(payload);
+  // Keep last 14 days
+  const trimmed = withoutToday.slice(-14);
+  await setItem(MOOD_HISTORY_KEY, JSON.stringify(trimmed));
 };
 
 export const getTodayMood = async () => {
@@ -114,8 +137,63 @@ export const getTodayMood = async () => {
   }
 };
 
+export const getMoodHistory = async () => {
+  const raw = await getItem(MOOD_HISTORY_KEY);
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
 export const saveNickname = async (name) => {
   await setItem(NICKNAME_KEY, name);
 };
 
 export const getNickname = async () => getItem(NICKNAME_KEY);
+
+export const saveThemeMode = async (mode) => {
+  await setItem(THEME_KEY, mode);
+};
+
+export const getThemeMode = async () => getItem(THEME_KEY);
+
+export const getAnalytics = async () => {
+  const raw = await getItem(ANALYTICS_KEY);
+  if (!raw) {
+    return { chatMessages: 0, roomsJoined: 0, bookingsRequested: 0, checkIns: 0 };
+  }
+  try {
+    return {
+      chatMessages: 0,
+      roomsJoined: 0,
+      bookingsRequested: 0,
+      checkIns: 0,
+      ...JSON.parse(raw),
+    };
+  } catch {
+    return { chatMessages: 0, roomsJoined: 0, bookingsRequested: 0, checkIns: 0 };
+  }
+};
+
+export const bumpAnalytics = async (field, by = 1) => {
+  const current = await getAnalytics();
+  const next = { ...current, [field]: (current[field] || 0) + by };
+  await setItem(ANALYTICS_KEY, JSON.stringify(next));
+  return next;
+};
+
+/** Clear local ManoSetu data. Optionally keep dark/light preference. */
+export const clearAllUserData = async ({ keepTheme = false } = {}) => {
+  const theme = keepTheme ? await getThemeMode() : null;
+  await Promise.all(ALL_KEYS.map((key) => deleteItem(key)));
+  if (keepTheme && theme) {
+    await saveThemeMode(theme);
+  }
+};
+
+export const clearSessionKeepProfilePrefs = async () => {
+  await deleteItem(USER_ID_KEY);
+};

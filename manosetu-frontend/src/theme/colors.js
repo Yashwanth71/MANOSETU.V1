@@ -1,6 +1,6 @@
 /**
  * ManoSetu design tokens — primary palette: Blue, Orange, Green (+ shades).
- * Inspired by Calm (calm hierarchy), Wysa (warm companion UX), Amaha (care path).
+ * Light and dark surfaces share the same brand hues.
  */
 export const colors = {
   blue: {
@@ -55,38 +55,14 @@ export const colors = {
   semantic: {
     crisis: '#C53030',
     crisisSoft: '#FFF5F5',
+    crisisSoftDark: '#3B1418',
     success: '#2A9B5B',
     warning: '#F06A1A',
   },
 };
 
-export const theme = {
+const shared = {
   colors,
-  brand: {
-    primary: colors.blue[600],
-    primarySoft: colors.blue[50],
-    accent: colors.orange[500],
-    accentSoft: colors.orange[50],
-    wellness: colors.green[500],
-    wellnessSoft: colors.green[50],
-  },
-  background: {
-    app: colors.blue[50],
-    surface: colors.neutral[0],
-    muted: colors.neutral[100],
-    elevated: colors.neutral[0],
-  },
-  text: {
-    primary: colors.neutral[800],
-    secondary: colors.neutral[600],
-    muted: colors.neutral[500],
-    inverse: colors.neutral[0],
-    link: colors.blue[600],
-  },
-  border: {
-    subtle: colors.neutral[200],
-    strong: colors.neutral[300],
-  },
   radius: {
     sm: 8,
     md: 12,
@@ -102,3 +78,55 @@ export const theme = {
     xl: 32,
   },
 };
+
+export function createTheme(mode = 'light') {
+  const isDark = mode === 'dark';
+
+  return {
+    ...shared,
+    mode,
+    isDark,
+    brand: {
+      primary: isDark ? colors.blue[400] : colors.blue[600],
+      primarySoft: isDark ? colors.blue[900] : colors.blue[50],
+      accent: isDark ? colors.orange[400] : colors.orange[500],
+      accentSoft: isDark ? colors.orange[900] : colors.orange[50],
+      wellness: isDark ? colors.green[400] : colors.green[500],
+      wellnessSoft: isDark ? colors.green[900] : colors.green[50],
+    },
+    background: {
+      app: isDark ? '#0B1220' : colors.blue[50],
+      surface: isDark ? '#152033' : colors.neutral[0],
+      muted: isDark ? '#1C2A40' : colors.neutral[100],
+      elevated: isDark ? '#1E2F48' : colors.neutral[0],
+    },
+    text: {
+      primary: isDark ? colors.neutral[50] : colors.neutral[800],
+      secondary: isDark ? colors.neutral[300] : colors.neutral[600],
+      muted: isDark ? colors.neutral[400] : colors.neutral[500],
+      inverse: isDark ? colors.neutral[900] : colors.neutral[0],
+      onPrimary: colors.neutral[0],
+      link: isDark ? colors.blue[300] : colors.blue[600],
+    },
+    border: {
+      subtle: isDark ? '#2A3B55' : colors.neutral[200],
+      strong: isDark ? '#3A4F6E' : colors.neutral[300],
+    },
+    chart: {
+      great: colors.green[isDark ? 400 : 500],
+      okay: colors.blue[isDark ? 400 : 500],
+      low: colors.orange[isDark ? 400 : 500],
+      rough: colors.orange[isDark ? 600 : 700],
+      track: isDark ? '#24344D' : colors.neutral[200],
+    },
+    crisis: {
+      text: isDark ? '#FEB2B2' : colors.semantic.crisis,
+      soft: isDark ? colors.semantic.crisisSoftDark : colors.semantic.crisisSoft,
+      border: isDark ? '#742A2A' : '#FED7D7',
+    },
+  };
+}
+
+/** Default light theme for static imports / splash before provider mounts */
+export const theme = createTheme('light');
+export const darkTheme = createTheme('dark');

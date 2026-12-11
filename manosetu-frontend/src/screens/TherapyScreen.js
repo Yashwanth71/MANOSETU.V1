@@ -8,8 +8,9 @@ import {
   TouchableOpacity,
   ScrollView,
 } from 'react-native';
-import { theme } from '../theme';
+import { useTheme } from '../theme';
 import { showAlert } from '../utils/alert';
+import { bumpAnalytics } from '../storage/secureStore';
 
 const FILTERS = ['All', 'Anxiety', 'Depression', 'Students', 'Sleep'];
 
@@ -52,10 +53,9 @@ const THERAPISTS = [
   },
 ];
 
-/**
- * Practo-inspired booking list: specialty filters, ratings, next slot, clear CTA.
- */
 export default function TherapyScreen() {
+  const { theme } = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const [filter, setFilter] = useState('All');
 
   const data = useMemo(() => {
@@ -71,7 +71,10 @@ export default function TherapyScreen() {
         { text: 'Not now', style: 'cancel' },
         {
           text: 'Request slot',
-          onPress: () => showAlert('Requested', 'We will confirm your session shortly.'),
+          onPress: () => {
+            bumpAnalytics('bookingsRequested');
+            showAlert('Requested', 'We will confirm your session shortly.');
+          },
         },
       ]
     );
@@ -86,11 +89,7 @@ export default function TherapyScreen() {
         </Text>
       </View>
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.filters}
-      >
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
         {FILTERS.map((f) => {
           const active = filter === f;
           return (
@@ -109,9 +108,7 @@ export default function TherapyScreen() {
         data={data}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
-        ListEmptyComponent={
-          <Text style={styles.empty}>No therapists match this focus yet. Try All.</Text>
-        }
+        ListEmptyComponent={<Text style={styles.empty}>No therapists match this focus yet. Try All.</Text>}
         renderItem={({ item }) => (
           <View style={styles.card}>
             <View style={styles.cardHeader}>
@@ -159,81 +156,94 @@ export default function TherapyScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: theme.background.app },
-  header: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 4 },
-  title: { fontSize: 28, fontWeight: '700', color: theme.text.primary, marginBottom: 8 },
-  subtitle: { fontSize: 14, color: theme.text.secondary, lineHeight: 21 },
-  filters: { paddingHorizontal: 20, paddingVertical: 14, gap: 8 },
-  filterChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.background.surface,
-    borderWidth: 1,
-    borderColor: theme.border.subtle,
-    marginRight: 8,
-  },
-  filterChipActive: {
-    backgroundColor: theme.brand.primary,
-    borderColor: theme.brand.primary,
-  },
-  filterText: { fontSize: 13, fontWeight: '600', color: theme.text.secondary },
-  filterTextActive: { color: theme.text.inverse },
-  list: { paddingHorizontal: 20, paddingBottom: 28 },
-  empty: { textAlign: 'center', color: theme.text.muted, marginTop: 40 },
-  card: {
-    backgroundColor: theme.background.surface,
-    borderRadius: theme.radius.lg,
-    padding: 16,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: theme.border.subtle,
-  },
-  cardHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
-  avatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: theme.colors.orange[100],
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-  avatarText: { fontSize: 18, fontWeight: '700', color: theme.colors.orange[700] },
-  identity: { flex: 1 },
-  name: { fontSize: 16, fontWeight: '700', color: theme.text.primary },
-  credentials: { fontSize: 12, color: theme.text.muted, marginTop: 2 },
-  ratingBlock: { alignItems: 'flex-end' },
-  rating: { fontSize: 16, fontWeight: '800', color: theme.brand.wellness },
-  reviews: { fontSize: 11, color: theme.text.muted },
-  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 },
-  tag: {
-    backgroundColor: theme.colors.blue[50],
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: theme.radius.full,
-  },
-  tagText: { fontSize: 12, fontWeight: '600', color: theme.colors.blue[700] },
-  metaRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 14 },
-  meta: { fontSize: 13, color: theme.text.secondary },
-  metaDot: { marginHorizontal: 6, color: theme.text.muted },
-  footer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderTopWidth: 1,
-    borderTopColor: theme.border.subtle,
-    paddingTop: 12,
-  },
-  slotLabel: { fontSize: 11, color: theme.text.muted, fontWeight: '600', textTransform: 'uppercase' },
-  slotValue: { fontSize: 14, fontWeight: '700', color: theme.text.primary, marginTop: 2 },
-  fee: { fontSize: 12, color: theme.brand.accent, fontWeight: '600', marginTop: 2 },
-  button: {
-    backgroundColor: theme.brand.primary,
-    paddingHorizontal: 22,
-    paddingVertical: 12,
-    borderRadius: theme.radius.md,
-  },
-  buttonText: { color: theme.text.inverse, fontWeight: '700', fontSize: 15 },
-});
+function createStyles(theme) {
+  return StyleSheet.create({
+    container: { flex: 1, backgroundColor: theme.background.app },
+    header: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 4 },
+    title: { fontSize: 28, fontWeight: '700', color: theme.text.primary, marginBottom: 8 },
+    subtitle: { fontSize: 14, color: theme.text.secondary, lineHeight: 21 },
+    filters: { paddingHorizontal: 20, paddingVertical: 14, gap: 8 },
+    filterChip: {
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: theme.radius.full,
+      backgroundColor: theme.background.surface,
+      borderWidth: 1,
+      borderColor: theme.border.subtle,
+      marginRight: 8,
+    },
+    filterChipActive: {
+      backgroundColor: theme.brand.primary,
+      borderColor: theme.brand.primary,
+    },
+    filterText: { fontSize: 13, fontWeight: '600', color: theme.text.secondary },
+    filterTextActive: {
+      color: theme.text.onPrimary,
+    },
+    list: { paddingHorizontal: 20, paddingBottom: 28 },
+    empty: { textAlign: 'center', color: theme.text.muted, marginTop: 40 },
+    card: {
+      backgroundColor: theme.background.surface,
+      borderRadius: theme.radius.lg,
+      padding: 16,
+      marginBottom: 12,
+      borderWidth: 1,
+      borderColor: theme.border.subtle,
+    },
+    cardHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
+    avatar: {
+      width: 48,
+      height: 48,
+      borderRadius: 24,
+      backgroundColor: theme.brand.accentSoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: 12,
+    },
+    avatarText: { fontSize: 18, fontWeight: '700', color: theme.brand.accent },
+    identity: { flex: 1 },
+    name: { fontSize: 16, fontWeight: '700', color: theme.text.primary },
+    credentials: { fontSize: 12, color: theme.text.muted, marginTop: 2 },
+    ratingBlock: { alignItems: 'flex-end' },
+    rating: { fontSize: 16, fontWeight: '800', color: theme.brand.wellness },
+    reviews: { fontSize: 11, color: theme.text.muted },
+    tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 },
+    tag: {
+      backgroundColor: theme.brand.primarySoft,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: theme.radius.full,
+    },
+    tagText: { fontSize: 12, fontWeight: '600', color: theme.brand.primary },
+    metaRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 14 },
+    meta: { fontSize: 13, color: theme.text.secondary },
+    metaDot: { marginHorizontal: 6, color: theme.text.muted },
+    footer: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      borderTopWidth: 1,
+      borderTopColor: theme.border.subtle,
+      paddingTop: 12,
+    },
+    slotLabel: {
+      fontSize: 11,
+      color: theme.text.muted,
+      fontWeight: '600',
+      textTransform: 'uppercase',
+    },
+    slotValue: { fontSize: 14, fontWeight: '700', color: theme.text.primary, marginTop: 2 },
+    fee: { fontSize: 12, color: theme.brand.accent, fontWeight: '600', marginTop: 2 },
+    button: {
+      backgroundColor: theme.brand.primary,
+      paddingHorizontal: 22,
+      paddingVertical: 12,
+      borderRadius: theme.radius.md,
+    },
+    buttonText: {
+      color: theme.text.onPrimary,
+      fontWeight: '700',
+      fontSize: 15,
+    },
+  });
+}

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -11,8 +11,9 @@ import {
   Platform,
   Linking,
 } from 'react-native';
-import { theme } from '../theme';
+import { useTheme } from '../theme';
 import { showAlert } from '../utils/alert';
+import { bumpAnalytics } from '../storage/secureStore';
 
 const QUICK_REPLIES = [
   'I feel anxious',
@@ -27,11 +28,9 @@ const STARTER = {
   sender: 'ai',
 };
 
-/**
- * Wysa-inspired chat: companion header, quick chips, working send,
- * crisis SOS access — conversational first touch.
- */
 export default function ChatScreen() {
+  const { theme } = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const [messages, setMessages] = useState([STARTER]);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
@@ -49,8 +48,8 @@ export default function ChatScreen() {
     setDraft('');
     setSending(true);
     append({ id: String(Date.now()), text, sender: 'user' });
+    bumpAnalytics('chatMessages');
 
-    // Local supportive echo until chatService is wired to the backend
     setTimeout(() => {
       append({
         id: String(Date.now() + 1),
@@ -104,18 +103,8 @@ export default function ChatScreen() {
           data={messages}
           keyExtractor={(item) => item.id}
           renderItem={({ item }) => (
-            <View
-              style={[
-                styles.bubble,
-                item.sender === 'ai' ? styles.aiBubble : styles.userBubble,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.messageText,
-                  item.sender === 'user' && styles.userMessageText,
-                ]}
-              >
+            <View style={[styles.bubble, item.sender === 'ai' ? styles.aiBubble : styles.userBubble]}>
+              <Text style={[styles.messageText, item.sender === 'user' && styles.userMessageText]}>
                 {item.text}
               </Text>
             </View>
@@ -178,109 +167,114 @@ function reflectiveReply(userText) {
   return "Thank you for sharing that. I'm here with you. Tell me a little more about what's weighing on you.";
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: theme.background.app },
-  flex: { flex: 1 },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: theme.background.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.border.subtle,
-  },
-  avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: theme.colors.blue[100],
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-  avatarCore: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: theme.brand.primary,
-  },
-  headerCopy: { flex: 1 },
-  headerTitle: { fontSize: 17, fontWeight: '700', color: theme.text.primary },
-  headerSub: { fontSize: 12, color: theme.brand.wellness, fontWeight: '600', marginTop: 2 },
-  sosBtn: {
-    backgroundColor: theme.colors.semantic.crisisSoft,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: theme.radius.full,
-    borderWidth: 1,
-    borderColor: '#FEB2B2',
-  },
-  sosText: { color: theme.colors.semantic.crisis, fontWeight: '800', fontSize: 12, letterSpacing: 0.5 },
-  chatList: { padding: 16, paddingBottom: 8 },
-  bubble: {
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 18,
-    marginBottom: 10,
-    maxWidth: '82%',
-  },
-  aiBubble: {
-    backgroundColor: theme.background.surface,
-    alignSelf: 'flex-start',
-    borderWidth: 1,
-    borderColor: theme.border.subtle,
-    borderBottomLeftRadius: 4,
-  },
-  userBubble: {
-    backgroundColor: theme.brand.primary,
-    alignSelf: 'flex-end',
-    borderBottomRightRadius: 4,
-  },
-  messageText: { color: theme.text.primary, fontSize: 15, lineHeight: 22 },
-  userMessageText: { color: theme.text.inverse },
-  chipsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingBottom: 8,
-  },
-  chip: {
-    backgroundColor: theme.colors.orange[50],
-    borderWidth: 1,
-    borderColor: theme.colors.orange[200],
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: theme.radius.full,
-  },
-  chipText: { fontSize: 13, color: theme.colors.orange[700], fontWeight: '600' },
-  inputContainer: {
-    flexDirection: 'row',
-    padding: 12,
-    backgroundColor: theme.background.surface,
-    borderTopWidth: 1,
-    borderColor: theme.border.subtle,
-    alignItems: 'center',
-  },
-  input: {
-    flex: 1,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderWidth: 1.5,
-    borderColor: theme.border.subtle,
-    borderRadius: theme.radius.full,
-    marginRight: 10,
-    backgroundColor: theme.background.app,
-    color: theme.text.primary,
-    fontSize: 15,
-  },
-  sendButton: {
-    backgroundColor: theme.brand.primary,
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-    borderRadius: theme.radius.full,
-  },
-  sendDisabled: { opacity: 0.45 },
-  sendText: { color: theme.text.inverse, fontWeight: '700' },
-});
+function createStyles(theme) {
+  return StyleSheet.create({
+    container: { flex: 1, backgroundColor: theme.background.app },
+    flex: { flex: 1 },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      backgroundColor: theme.background.surface,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.border.subtle,
+    },
+    avatar: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      backgroundColor: theme.brand.primarySoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: 12,
+    },
+    avatarCore: {
+      width: 18,
+      height: 18,
+      borderRadius: 9,
+      backgroundColor: theme.brand.primary,
+    },
+    headerCopy: { flex: 1 },
+    headerTitle: { fontSize: 17, fontWeight: '700', color: theme.text.primary },
+    headerSub: { fontSize: 12, color: theme.brand.wellness, fontWeight: '600', marginTop: 2 },
+    sosBtn: {
+      backgroundColor: theme.crisis.soft,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: theme.radius.full,
+      borderWidth: 1,
+      borderColor: theme.crisis.border,
+    },
+    sosText: { color: theme.crisis.text, fontWeight: '800', fontSize: 12, letterSpacing: 0.5 },
+    chatList: { padding: 16, paddingBottom: 8 },
+    bubble: {
+      paddingVertical: 12,
+      paddingHorizontal: 16,
+      borderRadius: 18,
+      marginBottom: 10,
+      maxWidth: '82%',
+    },
+    aiBubble: {
+      backgroundColor: theme.background.surface,
+      alignSelf: 'flex-start',
+      borderWidth: 1,
+      borderColor: theme.border.subtle,
+      borderBottomLeftRadius: 4,
+    },
+    userBubble: {
+      backgroundColor: theme.brand.primary,
+      alignSelf: 'flex-end',
+      borderBottomRightRadius: 4,
+    },
+    messageText: { color: theme.text.primary, fontSize: 15, lineHeight: 22 },
+    userMessageText: { color: theme.text.onPrimary },
+    chipsRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+      paddingHorizontal: 12,
+      paddingBottom: 8,
+    },
+    chip: {
+      backgroundColor: theme.brand.accentSoft,
+      borderWidth: 1,
+      borderColor: theme.isDark ? theme.colors.orange[800] : theme.colors.orange[200],
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: theme.radius.full,
+    },
+    chipText: { fontSize: 13, color: theme.brand.accent, fontWeight: '600' },
+    inputContainer: {
+      flexDirection: 'row',
+      padding: 12,
+      backgroundColor: theme.background.surface,
+      borderTopWidth: 1,
+      borderColor: theme.border.subtle,
+      alignItems: 'center',
+    },
+    input: {
+      flex: 1,
+      paddingVertical: 12,
+      paddingHorizontal: 16,
+      borderWidth: 1.5,
+      borderColor: theme.border.subtle,
+      borderRadius: theme.radius.full,
+      marginRight: 10,
+      backgroundColor: theme.background.app,
+      color: theme.text.primary,
+      fontSize: 15,
+    },
+    sendButton: {
+      backgroundColor: theme.brand.primary,
+      paddingHorizontal: 18,
+      paddingVertical: 12,
+      borderRadius: theme.radius.full,
+    },
+    sendDisabled: { opacity: 0.45 },
+    sendText: {
+      color: theme.text.onPrimary,
+      fontWeight: '700',
+    },
+  });
+}

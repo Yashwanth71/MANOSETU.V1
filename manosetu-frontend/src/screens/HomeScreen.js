@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -18,17 +18,11 @@ import {
   getGoals,
   getTodayMood,
   saveTodayMood,
+  bumpAnalytics,
 } from '../storage/secureStore';
 import { apiClient } from '../services/apiClient';
 import ScreeningModal from '../components/ScreeningModal';
-import { theme } from '../theme';
-
-const MOODS = [
-  { id: 'great', label: 'Great', color: theme.colors.green[500] },
-  { id: 'okay', label: 'Okay', color: theme.colors.blue[500] },
-  { id: 'low', label: 'Low', color: theme.colors.orange[500] },
-  { id: 'rough', label: 'Rough', color: theme.colors.orange[700] },
-];
+import { useTheme } from '../theme';
 
 const GOAL_LABELS = {
   stress: 'Ease stress',
@@ -39,33 +33,6 @@ const GOAL_LABELS = {
   talk: 'Talk it out',
 };
 
-const QUICK_ACTIONS = [
-  {
-    id: 'chat',
-    title: 'Talk to Manas',
-    subtitle: 'AI companion, always here',
-    tab: 'Manas AI',
-    tint: theme.colors.blue[50],
-    accent: theme.colors.blue[600],
-  },
-  {
-    id: 'therapy',
-    title: 'Book therapy',
-    subtitle: 'Licensed professionals',
-    tab: 'Therapy',
-    tint: theme.colors.orange[50],
-    accent: theme.colors.orange[600],
-  },
-  {
-    id: 'community',
-    title: 'Join a room',
-    subtitle: 'Peer support, moderated',
-    tab: 'Community',
-    tint: theme.colors.green[50],
-    accent: theme.colors.green[600],
-  },
-];
-
 function greetingForHour() {
   const h = new Date().getHours();
   if (h < 12) return 'Good morning';
@@ -73,12 +40,51 @@ function greetingForHour() {
   return 'Good evening';
 }
 
-/**
- * Amaha/Calm-style home: greeting, mood check-in, care-path quick actions,
- * goals mirror — not an empty dashboard.
- */
 export default function HomeScreen() {
   const navigation = useNavigation();
+  const { theme } = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
+
+  const moods = useMemo(
+    () => [
+      { id: 'great', label: 'Great', color: theme.chart.great },
+      { id: 'okay', label: 'Okay', color: theme.chart.okay },
+      { id: 'low', label: 'Low', color: theme.chart.low },
+      { id: 'rough', label: 'Rough', color: theme.chart.rough },
+    ],
+    [theme]
+  );
+
+  const quickActions = useMemo(
+    () => [
+      {
+        id: 'chat',
+        title: 'Talk to Manas',
+        subtitle: 'AI companion, always here',
+        tab: 'Manas AI',
+        tint: theme.brand.primarySoft,
+        accent: theme.brand.primary,
+      },
+      {
+        id: 'therapy',
+        title: 'Book therapy',
+        subtitle: 'Licensed professionals',
+        tab: 'Therapy',
+        tint: theme.brand.accentSoft,
+        accent: theme.brand.accent,
+      },
+      {
+        id: 'community',
+        title: 'Join a room',
+        subtitle: 'Peer support, moderated',
+        tab: 'Community',
+        tint: theme.brand.wellnessSoft,
+        accent: theme.brand.wellness,
+      },
+    ],
+    [theme]
+  );
+
   const [loading, setLoading] = useState(true);
   const [showScreening, setShowScreening] = useState(false);
   const [userId, setUserId] = useState(null);
@@ -116,7 +122,6 @@ export default function HomeScreen() {
   );
 
   const handleScreeningComplete = async (answers) => {
-    // Close check-in immediately so users aren't stuck on a spinner if the API is down
     setShowScreening(false);
     try {
       await apiClient.post('/submit', {
@@ -125,9 +130,9 @@ export default function HomeScreen() {
       });
     } catch (error) {
       console.error('Critical Assessment Submission Error:', error);
-      // Soft-fail for offline / unreachable backend
     } finally {
       await saveScreeningStatus('true');
+      await bumpAnalytics('checkIns');
     }
   };
 
@@ -170,7 +175,7 @@ export default function HomeScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>How are you feeling?</Text>
           <View style={styles.moodRow}>
-            {MOODS.map((m) => {
+            {moods.map((m) => {
               const active = mood === m.id;
               return (
                 <TouchableOpacity
@@ -185,10 +190,7 @@ export default function HomeScreen() {
             })}
           </View>
           {mood === 'rough' || mood === 'low' ? (
-            <TouchableOpacity
-              style={styles.softPrompt}
-              onPress={() => navigation.navigate('Manas AI')}
-            >
+            <TouchableOpacity style={styles.softPrompt} onPress={() => navigation.navigate('Manas AI')}>
               <Text style={styles.softPromptText}>Feeling heavy? Talk with Manas →</Text>
             </TouchableOpacity>
           ) : null}
@@ -196,7 +198,7 @@ export default function HomeScreen() {
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Your care path</Text>
-          {QUICK_ACTIONS.map((action) => (
+          {quickActions.map((action) => (
             <TouchableOpacity
               key={action.id}
               style={[styles.actionCard, { backgroundColor: action.tint }]}
@@ -237,80 +239,82 @@ export default function HomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: theme.background.app },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: theme.background.app },
-  content: { padding: 20, paddingBottom: 40 },
-  hero: { marginBottom: 28, marginTop: 8 },
-  greeting: { fontSize: 16, color: theme.text.secondary, fontWeight: '500' },
-  name: {
-    fontSize: 32,
-    fontWeight: '700',
-    color: theme.brand.primary,
-    letterSpacing: -0.5,
-    marginBottom: 8,
-  },
-  heroSub: { fontSize: 15, color: theme.text.secondary, lineHeight: 22 },
-  section: { marginBottom: 28 },
-  sectionTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-    color: theme.text.muted,
-    marginBottom: 12,
-  },
-  moodRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  moodChip: {
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.background.surface,
-    borderWidth: 1.5,
-    borderColor: theme.border.subtle,
-  },
-  moodLabel: { fontSize: 14, fontWeight: '600', color: theme.text.primary },
-  moodLabelActive: { color: theme.text.inverse },
-  softPrompt: {
-    marginTop: 14,
-    padding: 14,
-    backgroundColor: theme.colors.orange[50],
-    borderRadius: theme.radius.md,
-    borderWidth: 1,
-    borderColor: theme.colors.orange[200],
-  },
-  softPromptText: { color: theme.colors.orange[700], fontWeight: '600', fontSize: 14 },
-  actionCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: theme.radius.lg,
-    paddingVertical: 16,
-    paddingHorizontal: 14,
-    marginBottom: 10,
-    overflow: 'hidden',
-  },
-  actionAccent: { width: 4, height: 36, borderRadius: 2, marginRight: 14 },
-  actionCopy: { flex: 1 },
-  actionTitle: { fontSize: 16, fontWeight: '700', marginBottom: 2 },
-  actionSub: { fontSize: 13, color: theme.text.secondary },
-  actionChevron: { fontSize: 28, fontWeight: '300', paddingLeft: 8 },
-  goalWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  goalPill: {
-    backgroundColor: theme.colors.green[50],
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: theme.radius.full,
-    borderWidth: 1,
-    borderColor: theme.colors.green[200],
-  },
-  goalPillText: { fontSize: 13, fontWeight: '600', color: theme.colors.green[700] },
-  crisisCard: {
-    backgroundColor: theme.colors.semantic.crisisSoft,
-    borderRadius: theme.radius.md,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#FED7D7',
-  },
-  crisisTitle: { fontSize: 14, fontWeight: '700', color: theme.colors.semantic.crisis, marginBottom: 6 },
-  crisisBody: { fontSize: 13, color: theme.text.secondary, lineHeight: 20 },
-});
+function createStyles(theme) {
+  return StyleSheet.create({
+    container: { flex: 1, backgroundColor: theme.background.app },
+    center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: theme.background.app },
+    content: { padding: 20, paddingBottom: 40 },
+    hero: { marginBottom: 28, marginTop: 8 },
+    greeting: { fontSize: 16, color: theme.text.secondary, fontWeight: '500' },
+    name: {
+      fontSize: 32,
+      fontWeight: '700',
+      color: theme.brand.primary,
+      letterSpacing: -0.5,
+      marginBottom: 8,
+    },
+    heroSub: { fontSize: 15, color: theme.text.secondary, lineHeight: 22 },
+    section: { marginBottom: 28 },
+    sectionTitle: {
+      fontSize: 13,
+      fontWeight: '700',
+      letterSpacing: 1,
+      textTransform: 'uppercase',
+      color: theme.text.muted,
+      marginBottom: 12,
+    },
+    moodRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+    moodChip: {
+      paddingVertical: 12,
+      paddingHorizontal: 16,
+      borderRadius: theme.radius.full,
+      backgroundColor: theme.background.surface,
+      borderWidth: 1.5,
+      borderColor: theme.border.subtle,
+    },
+    moodLabel: { fontSize: 14, fontWeight: '600', color: theme.text.primary },
+    moodLabelActive: { color: theme.text.onPrimary },
+    softPrompt: {
+      marginTop: 14,
+      padding: 14,
+      backgroundColor: theme.brand.accentSoft,
+      borderRadius: theme.radius.md,
+      borderWidth: 1,
+      borderColor: theme.isDark ? theme.colors.orange[800] : theme.colors.orange[200],
+    },
+    softPromptText: { color: theme.brand.accent, fontWeight: '600', fontSize: 14 },
+    actionCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      borderRadius: theme.radius.lg,
+      paddingVertical: 16,
+      paddingHorizontal: 14,
+      marginBottom: 10,
+      overflow: 'hidden',
+    },
+    actionAccent: { width: 4, height: 36, borderRadius: 2, marginRight: 14 },
+    actionCopy: { flex: 1 },
+    actionTitle: { fontSize: 16, fontWeight: '700', marginBottom: 2 },
+    actionSub: { fontSize: 13, color: theme.text.secondary },
+    actionChevron: { fontSize: 28, fontWeight: '300', paddingLeft: 8 },
+    goalWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    goalPill: {
+      backgroundColor: theme.brand.wellnessSoft,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: theme.radius.full,
+      borderWidth: 1,
+      borderColor: theme.isDark ? theme.colors.green[700] : theme.colors.green[200],
+    },
+    goalPillText: { fontSize: 13, fontWeight: '600', color: theme.brand.wellness },
+    crisisCard: {
+      backgroundColor: theme.crisis.soft,
+      borderRadius: theme.radius.md,
+      padding: 16,
+      borderWidth: 1,
+      borderColor: theme.crisis.border,
+    },
+    crisisTitle: { fontSize: 14, fontWeight: '700', color: theme.crisis.text, marginBottom: 6 },
+    crisisBody: { fontSize: 13, color: theme.text.secondary, lineHeight: 20 },
+  });
+}

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -7,8 +7,9 @@ import {
   FlatList,
   TouchableOpacity,
 } from 'react-native';
-import { theme } from '../theme';
+import { useTheme } from '../theme';
 import { showAlert } from '../utils/alert';
+import { bumpAnalytics } from '../storage/secureStore';
 
 const ROOMS = [
   {
@@ -45,29 +46,31 @@ const ROOMS = [
   },
 ];
 
-const TONE = {
-  blue: {
-    soft: theme.colors.blue[50],
-    accent: theme.colors.blue[600],
-    border: theme.colors.blue[200],
-  },
-  orange: {
-    soft: theme.colors.orange[50],
-    accent: theme.colors.orange[600],
-    border: theme.colors.orange[200],
-  },
-  green: {
-    soft: theme.colors.green[50],
-    accent: theme.colors.green[600],
-    border: theme.colors.green[200],
-  },
-};
-
-/**
- * Amaha-style community: safe rooms with context, member signals, moderation trust.
- */
 export default function CommunityScreen() {
+  const { theme } = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const [joined, setJoined] = useState({});
+
+  const toneMap = useMemo(
+    () => ({
+      blue: {
+        soft: theme.brand.primarySoft,
+        accent: theme.brand.primary,
+        border: theme.isDark ? theme.colors.blue[700] : theme.colors.blue[200],
+      },
+      orange: {
+        soft: theme.brand.accentSoft,
+        accent: theme.brand.accent,
+        border: theme.isDark ? theme.colors.orange[700] : theme.colors.orange[200],
+      },
+      green: {
+        soft: theme.brand.wellnessSoft,
+        accent: theme.brand.wellness,
+        border: theme.isDark ? theme.colors.green[700] : theme.colors.green[200],
+      },
+    }),
+    [theme]
+  );
 
   const onPressRoom = (room) => {
     const already = joined[room.id];
@@ -76,6 +79,7 @@ export default function CommunityScreen() {
       return;
     }
     setJoined((prev) => ({ ...prev, [room.id]: true }));
+    bumpAnalytics('roomsJoined');
     showAlert('Welcome', `You joined ${room.name}. Stay kind — rooms are moderated.`);
   };
 
@@ -93,7 +97,7 @@ export default function CommunityScreen() {
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
         renderItem={({ item }) => {
-          const tone = TONE[item.tone];
+          const tone = toneMap[item.tone];
           const isJoined = !!joined[item.id];
           return (
             <TouchableOpacity
@@ -124,35 +128,37 @@ export default function CommunityScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: theme.background.app },
-  header: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 8 },
-  title: { fontSize: 28, fontWeight: '700', color: theme.text.primary, marginBottom: 8 },
-  subtitle: { fontSize: 14, color: theme.text.secondary, lineHeight: 21 },
-  list: { padding: 20, paddingTop: 12 },
-  card: {
-    padding: 18,
-    borderRadius: theme.radius.lg,
-    marginBottom: 12,
-    borderWidth: 1.5,
-  },
-  cardTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-    gap: 8,
-  },
-  cardTitle: { fontSize: 17, fontWeight: '700', flex: 1 },
-  modBadge: {
-    backgroundColor: theme.background.surface,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: theme.radius.full,
-  },
-  modText: { fontSize: 11, fontWeight: '700', color: theme.brand.wellness },
-  cardDesc: { fontSize: 14, color: theme.text.secondary, lineHeight: 20, marginBottom: 14 },
-  cardFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  members: { fontSize: 13, color: theme.text.muted, fontWeight: '500' },
-  joinCta: { fontSize: 14, fontWeight: '700' },
-});
+function createStyles(theme) {
+  return StyleSheet.create({
+    container: { flex: 1, backgroundColor: theme.background.app },
+    header: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 8 },
+    title: { fontSize: 28, fontWeight: '700', color: theme.text.primary, marginBottom: 8 },
+    subtitle: { fontSize: 14, color: theme.text.secondary, lineHeight: 21 },
+    list: { padding: 20, paddingTop: 12 },
+    card: {
+      padding: 18,
+      borderRadius: theme.radius.lg,
+      marginBottom: 12,
+      borderWidth: 1.5,
+    },
+    cardTop: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 8,
+      gap: 8,
+    },
+    cardTitle: { fontSize: 17, fontWeight: '700', flex: 1 },
+    modBadge: {
+      backgroundColor: theme.background.surface,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: theme.radius.full,
+    },
+    modText: { fontSize: 11, fontWeight: '700', color: theme.brand.wellness },
+    cardDesc: { fontSize: 14, color: theme.text.secondary, lineHeight: 20, marginBottom: 14 },
+    cardFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    members: { fontSize: 13, color: theme.text.muted, fontWeight: '500' },
+    joinCta: { fontSize: 14, fontWeight: '700' },
+  });
+}

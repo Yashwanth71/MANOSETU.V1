@@ -1,1 +1,2 @@
-export { colors, theme } from './colors';
+export { colors, theme, darkTheme, createTheme } from './colors';
+export { ThemeProvider, useTheme } from './ThemeContext';
