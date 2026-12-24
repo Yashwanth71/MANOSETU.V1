@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, ActivityIndicator, StyleSheet, Text, TouchableOpacity, Platform } from 'react-native';
+import { View, ActivityIndicator, StyleSheet, Text, TouchableOpacity, Platform, Easing } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   NavigationContainer,
@@ -174,9 +174,24 @@ function AppShell() {
     <NavigationContainer key={navKey} theme={navTheme}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <Tab.Navigator
+        // Keep visited tabs mounted so returning to Home does not remount
+        // the screen and flash its loading state.
+        detachInactiveScreens={false}
         screenOptions={({ route }) => ({
           headerShown: false,
           tabBarHideOnKeyboard: true,
+          // Crossfade in place. A horizontal shift moves the scene and reads as a jump.
+          animation: 'fade',
+          transitionSpec: {
+            animation: 'timing',
+            config: {
+              duration: 180,
+              easing: Easing.out(Easing.cubic),
+            },
+          },
+          sceneStyle: {
+            backgroundColor: theme.background.app,
+          },
           tabBarActiveTintColor: theme.brand.primary,
           tabBarInactiveTintColor: theme.text.muted,
           tabBarStyle: {
@@ -204,7 +219,7 @@ function AppShell() {
           },
           tabBarIcon: ({ focused, color }) => {
             if (route.name === 'Home') {
-              return <HomeTabIcon focused={focused} />;
+              return <HomeTabIcon focused={focused} color={color} />;
             }
             const icons = TAB_ICONS[route.name] || { focused: 'ellipse', idle: 'ellipse-outline' };
             return (
