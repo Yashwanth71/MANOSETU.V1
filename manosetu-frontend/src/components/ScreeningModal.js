@@ -1,11 +1,39 @@
-import React, { useState } from 'react';
-import { Modal, View, Text, TouchableOpacity, StyleSheet, SafeAreaView } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import {
+  Modal,
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  SafeAreaView,
+} from 'react-native';
+import { useTheme } from '../theme';
 
 const questions = [
-  { id: 'phq1', text: "Over the past 2 weeks, how often have you been bothered by: Little interest or pleasure in doing things?", type: 'phq' },
-  { id: 'phq2', text: "Over the past 2 weeks, how often have you been bothered by: Feeling down, depressed, or hopeless?", type: 'phq' },
-  { id: 'gad1', text: "Over the past 2 weeks, how often have you been bothered by: Feeling nervous, anxious, or on edge?", type: 'gad' },
-  { id: 'gad2', text: "Over the past 2 weeks, how often have you been bothered by: Not being able to stop or control worrying?", type: 'gad' }
+  {
+    id: 'phq1',
+    text: 'Little interest or pleasure in doing things?',
+    hint: 'Over the past 2 weeks',
+    type: 'phq',
+  },
+  {
+    id: 'phq2',
+    text: 'Feeling down, depressed, or hopeless?',
+    hint: 'Over the past 2 weeks',
+    type: 'phq',
+  },
+  {
+    id: 'gad1',
+    text: 'Feeling nervous, anxious, or on edge?',
+    hint: 'Over the past 2 weeks',
+    type: 'gad',
+  },
+  {
+    id: 'gad2',
+    text: 'Not being able to stop or control worrying?',
+    hint: 'Over the past 2 weeks',
+    type: 'gad',
+  },
 ];
 
 const options = [
@@ -16,58 +44,193 @@ const options = [
 ];
 
 export default function ScreeningModal({ visible, onComplete }) {
+  const { theme } = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [answers, setAnswers] = useState({});
+  const [selected, setSelected] = useState(null);
+
+  const progress = (currentIdx + 1) / questions.length;
+  const currentQuestion = questions[currentIdx];
 
   const handleSelect = (value) => {
-    const currentQuestion = questions[currentIdx];
+    setSelected(value);
     const newAnswers = { ...answers, [currentQuestion.id]: value };
     setAnswers(newAnswers);
 
-    if (currentIdx < questions.length - 1) {
-      setCurrentIdx(currentIdx + 1);
-    } else {
-      // Completed, push the full object to parent
-      onComplete(newAnswers);
-    }
+    setTimeout(() => {
+      if (currentIdx < questions.length - 1) {
+        setCurrentIdx(currentIdx + 1);
+        setSelected(null);
+      } else {
+        onComplete(newAnswers);
+        setCurrentIdx(0);
+        setAnswers({});
+        setSelected(null);
+      }
+    }, 180);
+  };
+
+  const goBack = () => {
+    if (currentIdx === 0) return;
+    setCurrentIdx(currentIdx - 1);
+    setSelected(answers[questions[currentIdx - 1].id] ?? null);
   };
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet">
+    <Modal visible={visible} animationType="slide" presentationStyle="fullScreen">
       <SafeAreaView style={styles.container}>
+        <View style={styles.topBar}>
+          <TouchableOpacity
+            onPress={goBack}
+            disabled={currentIdx === 0}
+            style={[styles.backBtn, currentIdx === 0 && styles.backBtnDisabled]}
+          >
+            <Text style={[styles.backText, currentIdx === 0 && styles.backTextDisabled]}>Back</Text>
+          </TouchableOpacity>
+          <Text style={styles.stepLabel}>
+            {currentIdx + 1} / {questions.length}
+          </Text>
+        </View>
+
+        <View style={styles.progressTrack}>
+          <View style={[styles.progressFill, { width: `${progress * 100}%` }]} />
+        </View>
+
         <View style={styles.header}>
-          <Text style={styles.progress}>Step {currentIdx + 1} of {questions.length}</Text>
-          <Text style={styles.title}>Mental Health Check</Text>
+          <Text style={styles.eyebrow}>A quick check-in</Text>
+          <Text style={styles.title}>How have you been feeling?</Text>
+          <Text style={styles.reassure}>
+            There are no right or wrong answers. This helps Manas personalise your space.
+          </Text>
         </View>
 
         <View style={styles.questionContainer}>
-          <Text style={styles.questionText}>{questions[currentIdx].text}</Text>
+          <Text style={styles.hint}>{currentQuestion.hint}</Text>
+          <Text style={styles.questionText}>{currentQuestion.text}</Text>
         </View>
 
         <View style={styles.optionsContainer}>
-          {options.map((opt) => (
-            <TouchableOpacity 
-              key={opt.value} 
-              style={styles.optionButton} 
-              onPress={() => handleSelect(opt.value)}
-            >
-              <Text style={styles.optionText}>{opt.label}</Text>
-            </TouchableOpacity>
-          ))}
+          {options.map((opt) => {
+            const isActive = selected === opt.value;
+            return (
+              <TouchableOpacity
+                key={opt.value}
+                style={[styles.optionButton, isActive && styles.optionButtonActive]}
+                onPress={() => handleSelect(opt.value)}
+                activeOpacity={0.85}
+              >
+                <View style={[styles.optionRadio, isActive && styles.optionRadioActive]} />
+                <Text style={[styles.optionText, isActive && styles.optionTextActive]}>
+                  {opt.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
       </SafeAreaView>
     </Modal>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#ffffff', padding: 20 },
-  header: { marginBottom: 40 },
-  progress: { fontSize: 12, color: '#a0aec0', fontWeight: 'bold', textTransform: 'uppercase' },
-  title: { fontSize: 24, fontWeight: 'bold', color: '#2d3748' },
-  questionContainer: { marginBottom: 30 },
-  questionText: { fontSize: 20, color: '#4a5568', lineHeight: 28 },
-  optionsContainer: { flex: 1 },
-  optionButton: { padding: 18, backgroundColor: '#f7fafc', borderRadius: 8, marginBottom: 12, borderWidth: 1, borderColor: '#edf2f7' },
-  optionText: { fontSize: 16, color: '#2d3748' }
-});
+function createStyles(theme) {
+  return StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: theme.background.app,
+      paddingHorizontal: 24,
+    },
+    topBar: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingTop: 8,
+      marginBottom: 12,
+    },
+    backBtn: { paddingVertical: 8, paddingRight: 12 },
+    backBtnDisabled: { opacity: 0.35 },
+    backText: { fontSize: 16, fontWeight: '600', color: theme.brand.primary },
+    backTextDisabled: { color: theme.text.muted },
+    stepLabel: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: theme.text.muted,
+      letterSpacing: 0.5,
+    },
+    progressTrack: {
+      height: 6,
+      backgroundColor: theme.brand.primarySoft,
+      borderRadius: 3,
+      overflow: 'hidden',
+      marginBottom: 28,
+    },
+    progressFill: {
+      height: '100%',
+      backgroundColor: theme.brand.wellness,
+      borderRadius: 3,
+    },
+    header: { marginBottom: 28 },
+    eyebrow: {
+      fontSize: 12,
+      fontWeight: '700',
+      letterSpacing: 1.1,
+      textTransform: 'uppercase',
+      color: theme.brand.accent,
+      marginBottom: 8,
+    },
+    title: {
+      fontSize: 26,
+      fontWeight: '700',
+      color: theme.text.primary,
+      marginBottom: 10,
+    },
+    reassure: {
+      fontSize: 15,
+      color: theme.text.secondary,
+      lineHeight: 22,
+    },
+    questionContainer: { marginBottom: 24 },
+    hint: {
+      fontSize: 13,
+      color: theme.text.muted,
+      marginBottom: 8,
+      fontWeight: '500',
+    },
+    questionText: {
+      fontSize: 20,
+      color: theme.text.primary,
+      lineHeight: 28,
+      fontWeight: '600',
+    },
+    optionsContainer: { flex: 1 },
+    optionButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 14,
+      paddingVertical: 16,
+      paddingHorizontal: 16,
+      backgroundColor: theme.background.surface,
+      borderRadius: theme.radius.md,
+      marginBottom: 12,
+      borderWidth: 1.5,
+      borderColor: theme.border.subtle,
+    },
+    optionButtonActive: {
+      borderColor: theme.brand.primary,
+      backgroundColor: theme.brand.primarySoft,
+    },
+    optionRadio: {
+      width: 20,
+      height: 20,
+      borderRadius: 10,
+      borderWidth: 2,
+      borderColor: theme.border.strong,
+    },
+    optionRadioActive: {
+      borderColor: theme.brand.primary,
+      backgroundColor: theme.brand.primary,
+    },
+    optionText: { fontSize: 16, color: theme.text.primary, flex: 1 },
+    optionTextActive: { color: theme.brand.primary, fontWeight: '600' },
+  });
+}
