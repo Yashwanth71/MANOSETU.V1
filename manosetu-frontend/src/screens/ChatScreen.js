@@ -3,7 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   TextInput,
   TouchableOpacity,
   FlatList,
@@ -11,6 +10,7 @@ import {
   Platform,
   Linking,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { showAlert } from '../utils/alert';
 import { bumpAnalytics } from '../storage/secureStore';
@@ -79,7 +79,7 @@ export default function ChatScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
         <View style={styles.avatar}>
           <View style={styles.avatarCore} />
@@ -244,7 +244,7 @@ function createStyles(theme) {
       paddingVertical: 8,
       borderRadius: theme.radius.full,
     },
-    chipText: { fontSize: 13, color: theme.brand.accent, fontWeight: '600' },
+    chipText: { fontSize: 13, color: theme.brand.accentText, fontWeight: '600' },
     inputContainer: {
       flexDirection: 'row',
       padding: 12,

@@ -3,10 +3,10 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   FlatList,
   TouchableOpacity,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { showAlert } from '../utils/alert';
 import { bumpAnalytics } from '../storage/secureStore';
@@ -61,6 +61,7 @@ export default function CommunityScreen() {
       orange: {
         soft: theme.brand.accentSoft,
         accent: theme.brand.accent,
+        accentText: theme.brand.accentText,
         border: theme.isDark ? theme.colors.orange[700] : theme.colors.orange[200],
       },
       green: {
@@ -84,7 +85,7 @@ export default function CommunityScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
         <Text style={styles.title}>Community</Text>
         <Text style={styles.subtitle}>
@@ -106,7 +107,7 @@ export default function CommunityScreen() {
               activeOpacity={0.88}
             >
               <View style={styles.cardTop}>
-                <Text style={[styles.cardTitle, { color: tone.accent }]}>{item.name}</Text>
+                <Text style={[styles.cardTitle, { color: tone.accentText || tone.accent }]}>{item.name}</Text>
                 {item.moderated ? (
                   <View style={styles.modBadge}>
                     <Text style={styles.modText}>Moderated</Text>
@@ -116,7 +117,7 @@ export default function CommunityScreen() {
               <Text style={styles.cardDesc}>{item.description}</Text>
               <View style={styles.cardFooter}>
                 <Text style={styles.members}>{item.members}+ members</Text>
-                <Text style={[styles.joinCta, { color: tone.accent }]}>
+                <Text style={[styles.joinCta, { color: tone.accentText || tone.accent }]}>
                   {isJoined ? 'Open room →' : 'Join →'}
                 </Text>
               </View>
@@ -131,7 +132,7 @@ export default function CommunityScreen() {
 function createStyles(theme) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: theme.background.app },
-    header: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 8 },
+    header: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 8 },
     title: { fontSize: 28, fontWeight: '700', color: theme.text.primary, marginBottom: 8 },
     subtitle: { fontSize: 14, color: theme.text.secondary, lineHeight: 21 },
     list: { padding: 20, paddingTop: 12 },

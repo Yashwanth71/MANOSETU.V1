@@ -3,11 +3,11 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   TouchableOpacity,
   TextInput,
   ScrollView,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { saveOnboardingStatus, saveGoals, saveNickname } from '../storage/secureStore';
 
@@ -23,7 +23,7 @@ export default function OnboardingScreen({ onComplete }) {
       { id: 'stress', label: 'Ease stress', color: theme.colors.blue[500], soft: theme.brand.primarySoft },
       { id: 'anxiety', label: 'Calm anxiety', color: theme.colors.green[500], soft: theme.brand.wellnessSoft },
       { id: 'sleep', label: 'Sleep better', color: theme.isDark ? theme.colors.blue[300] : theme.colors.blue[700], soft: theme.isDark ? theme.colors.blue[800] : theme.colors.blue[100] },
-      { id: 'mood', label: 'Lift my mood', color: theme.colors.orange[500], soft: theme.brand.accentSoft },
+      { id: 'mood', label: 'Lift my mood', color: theme.brand.accentText, soft: theme.brand.accentSoft },
       { id: 'focus', label: 'Stay focused', color: theme.colors.green[600], soft: theme.isDark ? theme.colors.green[800] : theme.colors.green[100] },
       { id: 'talk', label: 'Talk it out', color: theme.colors.orange[600], soft: theme.isDark ? theme.colors.orange[800] : theme.colors.orange[100] },
     ],
@@ -45,7 +45,7 @@ export default function OnboardingScreen({ onComplete }) {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <View style={styles.progressRow}>
         {[0, 1, 2].map((i) => (
           <View
@@ -197,7 +197,7 @@ function createStyles(theme) {
       fontWeight: '700',
       letterSpacing: 1.2,
       textTransform: 'uppercase',
-      color: theme.brand.accent,
+      color: theme.brand.accentText,
       marginBottom: 8,
     },
     headline: {
