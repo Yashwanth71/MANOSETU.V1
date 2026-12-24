@@ -44,6 +44,7 @@ export default function ProfileScreen({ navigation }) {
   const [journalEntries, setJournalEntries] = useState([]);
   const [analytics, setAnalytics] = useState({
     chatMessages: 0,
+    manasSessions: 0,
     roomsJoined: 0,
     bookingsRequested: 0,
     checkIns: 0,
@@ -168,7 +169,7 @@ export default function ProfileScreen({ navigation }) {
           </View>
           <View style={[styles.statCard, { borderColor: theme.colors.green[isDark ? 700 : 200] }]}>
             <Text style={[styles.statValue, { color: theme.brand.wellness }]}>
-              {analytics.chatMessages || 0}
+              {analytics.manasSessions || 0}
             </Text>
             <Text style={styles.statLabel}>Manas sessions</Text>
           </View>

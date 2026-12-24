@@ -51,19 +51,19 @@ export default function ExploreScreen({ navigation, route }) {
   };
 
   const breathing = BREATHING_TECHNIQUES.filter(
-    (t) => t.available && matchesNeed(t) && matchesQuery(`${t.name} ${t.description}`)
+    (t) => t.available && matchesNeed(t) && matchesQuery(`${t.name} ${t.description} ${t.category}`)
   );
   const grounding = GROUNDING_PRACTICES.filter(
-    (t) => matchesNeed(t) && matchesQuery(`${t.title} ${t.body}`)
+    (t) => matchesNeed(t) && matchesQuery(`${t.title} ${t.body} ${t.category}`)
   );
   const sleep = SLEEP_WINDDOWNS.filter(
-    (t) => matchesNeed(t) && matchesQuery(`${t.title} ${t.body}`)
+    (t) => matchesNeed(t) && matchesQuery(`${t.title} ${t.body} ${t.category}`)
   );
   const reads = SHORT_READS.filter(
-    (t) => matchesNeed(t) && matchesQuery(`${t.title} ${t.body}`)
+    (t) => matchesNeed(t) && matchesQuery(`${t.title} ${t.body} ${t.category}`)
   );
 
-  const featured = breathing[0] || BREATHING_TECHNIQUES[0];
+  const featured = breathing[0] || null;
 
   const openBreathing = (technique) => {
     navigation.navigate('BreathingPractice', {
@@ -130,22 +130,24 @@ export default function ExploreScreen({ navigation, route }) {
           </TouchableOpacity>
         ) : null}
 
-        {/* One featured practice */}
-        <TouchableOpacity
-          style={styles.featured}
-          onPress={() => openBreathing(featured)}
-          activeOpacity={0.9}
-        >
-          <View style={styles.featuredOrb} />
-          <Text style={styles.featuredEyebrow}>Featured practice</Text>
-          <Text style={styles.featuredTitle}>{featured.name}</Text>
-          <Text style={styles.featuredBody} numberOfLines={2}>
-            {featured.description}
-          </Text>
-          <Text style={styles.featuredMeta}>
-            {featured.tag} · {featured.minutes || 3} min
-          </Text>
-        </TouchableOpacity>
+        {/* One featured practice — only when the current filter still has a match */}
+        {featured ? (
+          <TouchableOpacity
+            style={styles.featured}
+            onPress={() => openBreathing(featured)}
+            activeOpacity={0.9}
+          >
+            <View style={styles.featuredOrb} />
+            <Text style={styles.featuredEyebrow}>Featured practice</Text>
+            <Text style={styles.featuredTitle}>{featured.name}</Text>
+            <Text style={styles.featuredBody} numberOfLines={2}>
+              {featured.description}
+            </Text>
+            <Text style={styles.featuredMeta}>
+              {featured.tag} · {featured.minutes || 3} min
+            </Text>
+          </TouchableOpacity>
+        ) : null}
 
         <Text style={styles.sectionTitle}>Breathing</Text>
         {breathing.map((t) => (
@@ -228,6 +230,17 @@ export default function ExploreScreen({ navigation, route }) {
                   </Text>
                 ))}
               </View>
+            ) : null}
+            {detail?.kind === 'Write' ? (
+              <PrimaryButton
+                label="Write in Journal"
+                onPress={() => {
+                  const promptText = detail.body || detail.title;
+                  setDetail(null);
+                  navigation.navigate('Journal', { openComposer: true, prompt: promptText });
+                }}
+                style={{ marginBottom: 10 }}
+              />
             ) : null}
             <PrimaryButton label="Close" onPress={() => setDetail(null)} variant="soft" />
           </SurfaceCard>

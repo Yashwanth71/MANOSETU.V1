@@ -42,7 +42,7 @@ export default function MoodOrb({ mood, active = false, onPress, size = 64 }) {
 
 function createStyles(theme, size) {
   return StyleSheet.create({
-    wrap: { alignItems: 'center', width: size + 8 },
+    wrap: { alignItems: 'center', flex: 1, minWidth: 0, maxWidth: size + 12 },
     orb: {
       width: size,
       height: size,

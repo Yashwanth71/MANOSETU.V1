@@ -7,6 +7,7 @@ import {
   ScrollView,
   TouchableOpacity,
   RefreshControl,
+  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
@@ -59,7 +60,12 @@ function pickFeaturedPractice(goals = []) {
 export default function HomeScreen() {
   const navigation = useNavigation();
   const { theme } = useTheme();
+  const { width: windowWidth } = useWindowDimensions();
   const styles = useMemo(() => createStyles(theme), [theme]);
+  const moodOrbSize = Math.max(
+    44,
+    Math.min(58, Math.floor((windowWidth - 40) / MOOD_OPTIONS.length) - 10)
+  );
 
   const [loading, setLoading] = useState(true);
   const [showScreening, setShowScreening] = useState(false);
@@ -228,7 +234,7 @@ export default function HomeScreen() {
                 mood={m}
                 active={todayEntry?.mood === m.id}
                 onPress={() => navigation.navigate('MoodCheckIn', { initialMood: m.id })}
-                size={58}
+                size={moodOrbSize}
               />
             ))}
           </View>
@@ -437,6 +443,8 @@ function createStyles(theme) {
     orbRow: {
       flexDirection: 'row',
       justifyContent: 'space-between',
+      alignItems: 'flex-start',
+      gap: 2,
       marginBottom: 14,
     },
     todayCard: { marginTop: 4 },

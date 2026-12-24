@@ -14,6 +14,7 @@ const ThemeContext = createContext({
   mode: 'light',
   isDark: false,
   fontsLoaded: false,
+  fontsReady: false,
   setMode: () => {},
   toggleDark: () => {},
 });
@@ -22,11 +23,26 @@ export function ThemeProvider({ children }) {
   const [mode, setModeState] = useState('light');
   const [ready, setReady] = useState(false);
 
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     PlusJakartaSans_400Regular,
     PlusJakartaSans_500Medium,
     PlusJakartaSans_700Bold,
   });
+  const [fontWaitExpired, setFontWaitExpired] = useState(false);
+
+  useEffect(() => {
+    if (fontError) {
+      console.warn('Plus Jakarta Sans failed to load; continuing with system fonts.', fontError?.message);
+    }
+  }, [fontError]);
+
+  useEffect(() => {
+    if (fontsLoaded || fontError) return undefined;
+    const timer = setTimeout(() => setFontWaitExpired(true), 4000);
+    return () => clearTimeout(timer);
+  }, [fontsLoaded, fontError]);
+
+  const fontsReady = fontsLoaded || Boolean(fontError) || fontWaitExpired;
 
   useEffect(() => {
     let mounted = true;
@@ -66,11 +82,12 @@ export function ThemeProvider({ children }) {
       mode,
       isDark: mode === 'dark',
       fontsLoaded,
+      fontsReady,
       setMode,
       toggleDark,
       ready,
     }),
-    [theme, mode, fontsLoaded, setMode, toggleDark, ready]
+    [theme, mode, fontsLoaded, fontsReady, setMode, toggleDark, ready]
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

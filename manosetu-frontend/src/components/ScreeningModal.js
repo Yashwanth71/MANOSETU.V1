@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Modal,
   View,
@@ -49,35 +49,63 @@ export default function ScreeningModal({ visible, onComplete }) {
   const [currentIdx, setCurrentIdx] = useState(0);
   const [answers, setAnswers] = useState({});
   const [selected, setSelected] = useState(null);
+  const advancingRef = useRef(false);
+  const timeoutRef = useRef(null);
 
-  const progress = (currentIdx + 1) / questions.length;
-  const currentQuestion = questions[currentIdx];
+  const safeIdx = Math.min(currentIdx, questions.length - 1);
+  const progress = (safeIdx + 1) / questions.length;
+  const currentQuestion = questions[safeIdx];
+
+  const clearAdvanceTimer = () => {
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current);
+      timeoutRef.current = null;
+    }
+  };
+
+  useEffect(() => () => clearAdvanceTimer(), []);
+
+  const resetFlow = () => {
+    clearAdvanceTimer();
+    advancingRef.current = false;
+    setCurrentIdx(0);
+    setAnswers({});
+    setSelected(null);
+  };
 
   const handleSelect = (value) => {
+    if (advancingRef.current || !currentQuestion) return;
+    advancingRef.current = true;
     setSelected(value);
     const newAnswers = { ...answers, [currentQuestion.id]: value };
     setAnswers(newAnswers);
 
     // Finish immediately on the last answer so local persistence in onComplete
     // cannot lose a race with a fast refresh during the selection animation.
-    if (currentIdx >= questions.length - 1) {
+    if (safeIdx >= questions.length - 1) {
       onComplete(newAnswers);
-      setCurrentIdx(0);
-      setAnswers({});
-      setSelected(null);
+      resetFlow();
       return;
     }
 
-    setTimeout(() => {
-      setCurrentIdx((idx) => idx + 1);
+    timeoutRef.current = setTimeout(() => {
+      timeoutRef.current = null;
+      setCurrentIdx((idx) => Math.min(idx + 1, questions.length - 1));
       setSelected(null);
+      advancingRef.current = false;
     }, 180);
   };
 
   const goBack = () => {
-    if (currentIdx === 0) return;
-    setCurrentIdx(currentIdx - 1);
-    setSelected(answers[questions[currentIdx - 1].id] ?? null);
+    clearAdvanceTimer();
+    advancingRef.current = false;
+    if (safeIdx === 0) {
+      setSelected(null);
+      return;
+    }
+    const prevIdx = safeIdx - 1;
+    setCurrentIdx(prevIdx);
+    setSelected(answers[questions[prevIdx].id] ?? null);
   };
 
   return (
@@ -86,13 +114,13 @@ export default function ScreeningModal({ visible, onComplete }) {
         <View style={styles.topBar}>
           <TouchableOpacity
             onPress={goBack}
-            disabled={currentIdx === 0}
-            style={[styles.backBtn, currentIdx === 0 && styles.backBtnDisabled]}
+            disabled={safeIdx === 0}
+            style={[styles.backBtn, safeIdx === 0 && styles.backBtnDisabled]}
           >
-            <Text style={[styles.backText, currentIdx === 0 && styles.backTextDisabled]}>Back</Text>
+            <Text style={[styles.backText, safeIdx === 0 && styles.backTextDisabled]}>Back</Text>
           </TouchableOpacity>
           <Text style={styles.stepLabel}>
-            {currentIdx + 1} / {questions.length}
+            {safeIdx + 1} / {questions.length}
           </Text>
         </View>
 

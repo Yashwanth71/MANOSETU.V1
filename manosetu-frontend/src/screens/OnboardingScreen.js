@@ -57,7 +57,11 @@ export default function OnboardingScreen({ onComplete }) {
   if (showBreath) {
     return (
       <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-        <View style={styles.breathBody}>
+        <ScrollView
+          contentContainerStyle={styles.breathBody}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
           <Text style={styles.eyebrow}>Optional micro-win</Text>
           <Text style={styles.headline}>60 seconds of calm</Text>
           <Text style={styles.subcopy}>
@@ -67,13 +71,14 @@ export default function OnboardingScreen({ onComplete }) {
             <BreathingSession
               technique={gentle}
               minutes={1}
+              compact
               onComplete={finish}
             />
           </View>
           <TouchableOpacity onPress={finish} style={styles.skipWrap}>
             <Text style={styles.skip}>Skip and enter My Space</Text>
           </TouchableOpacity>
-        </View>
+        </ScrollView>
       </SafeAreaView>
     );
   }
@@ -202,7 +207,7 @@ function createStyles(theme) {
       paddingBottom: 32,
     },
     breathBody: {
-      flex: 1,
+      flexGrow: 1,
       paddingHorizontal: 24,
       paddingTop: 32,
       paddingBottom: 24,

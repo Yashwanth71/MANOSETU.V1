@@ -87,6 +87,22 @@ function makeMsg(text, sender, extra = {}) {
   return { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, text, sender, ...extra };
 }
 
+function inferTopicFromText(userText) {
+  const lower = String(userText || '').toLowerCase();
+  if (lower.includes('sleep')) return 'sleep';
+  if (lower.includes('exam') || lower.includes('study') || lower.includes('academic')) return 'academic';
+  if (
+    lower.includes('lonely') ||
+    lower.includes('friend') ||
+    lower.includes('social') ||
+    lower.includes('relationship')
+  ) {
+    return 'social';
+  }
+  if (lower.includes('wellness') || lower.includes('body')) return 'wellness';
+  return null;
+}
+
 /**
  * Manas companion — Just talk vs Specific problem; stuck → tool card;
  * Finish → auto journal stub. SOS + Therapist shortcut always visible.
@@ -113,6 +129,7 @@ export default function ChatScreen() {
 
   const choosePath = (next) => {
     setPath(next.id);
+    bumpAnalytics('manasSessions');
     setMessages([
       makeMsg(
         next.id === 'talk'
@@ -173,27 +190,36 @@ export default function ChatScreen() {
       };
     }
 
-    if (lower.includes('sleep') || currentTopic === 'sleep') {
+    const messageTopic = inferTopicFromText(userText);
+    const activeTopic = messageTopic || currentTopic;
+
+    if (activeTopic === 'sleep') {
       return {
         text: 'Sleep often softens when the day winds down. Would a short wind-down practice help, or keep talking?',
         suggest: 'sleep',
       };
     }
-    if (lower.includes('exam') || lower.includes('study') || currentTopic === 'academic') {
+    if (activeTopic === 'academic') {
       return {
         text: 'Academic pressure is heavy. We can break it into one next step — or pause with a focus breath first.',
         suggest: 'academic',
       };
     }
-    if (lower.includes('lonely') || lower.includes('friend') || currentTopic === 'social') {
+    if (activeTopic === 'social') {
       return {
         text: 'Relationships can leave a quiet ache. Want to keep talking it through, or try a soft reset?',
         suggest: 'social',
       };
     }
+    if (activeTopic === 'wellness') {
+      return {
+        text: 'Your body is asking for a little room. Want to keep talking, or try a short equal-breath reset?',
+        suggest: 'wellness',
+      };
+    }
     return {
       text: "I'm here with you. Tell me a little more — or tap a tool if talking feels hard right now.",
-      suggest: currentTopic || 'default',
+      suggest: activeTopic || 'default',
     };
   };
 
@@ -201,7 +227,8 @@ export default function ChatScreen() {
     const text = (raw ?? draft).trim();
     if (!text || sending) return;
 
-    if (opts.topic) setTopic(opts.topic);
+    const nextTopic = opts.topic || inferTopicFromText(text) || topic;
+    if (nextTopic) setTopic(nextTopic);
 
     setDraft('');
     setSending(true);
@@ -209,7 +236,7 @@ export default function ChatScreen() {
     bumpAnalytics('chatMessages');
 
     setTimeout(() => {
-      const reply = reflectiveReply(text, path, opts.topic || topic);
+      const reply = reflectiveReply(text, path, nextTopic);
       append(makeMsg(reply.text, 'ai'));
 
       if (reply.stuck) {
@@ -218,7 +245,7 @@ export default function ChatScreen() {
         // Only auto-offer on stuck signals — never randomly, or "Offer a tool"
         // stacks a duplicate card on top of an earlier auto-offer.
         if (nextStuck >= 1) {
-          offerToolCard(opts.topic || topic || reply.suggest || 'default');
+          offerToolCard(nextTopic || reply.suggest || 'default');
         }
       }
 
@@ -245,7 +272,6 @@ export default function ChatScreen() {
         prompt: 'What stayed with you after talking with Manas?',
         tags: ['Manas'],
       });
-      bumpAnalytics('journalEntries');
       showAlert('Saved to Journal', 'A short stub was added so you do not have to start from scratch.', [
         {
           text: 'Open Journal',
@@ -627,14 +653,14 @@ function createStyles(theme) {
     chipText: {
       fontFamily: fontFamily.bold,
       fontSize: 13,
-      color: theme.colors.ink.default,
+      color: theme.text.primary,
     },
     finishChip: {
       backgroundColor: theme.brand.accentSoft,
       borderColor: theme.brand.accent,
     },
     finishChipText: {
-      color: theme.colors.ink.strong,
+      color: theme.text.primary,
     },
     inputContainer: {
       flexDirection: 'row',

@@ -56,7 +56,7 @@ function nestedPopToTopIfNeeded(navigation, route) {
 }
 
 function AppShell() {
-  const { theme, isDark, fontsLoaded } = useTheme();
+  const { theme, isDark, fontsReady } = useTheme();
   const insets = useSafeAreaInsets();
   const styles = useMemo(() => createSplashStyles(theme), [theme]);
 
@@ -133,7 +133,7 @@ function AppShell() {
   const tabBarBottomPadding = Platform.OS === 'web' ? 8 : Math.max(insets.bottom, 8);
   const tabBarHeight = 64 + tabBarBottomPadding;
 
-  if (isBooting || !fontsLoaded) {
+  if (isBooting || !fontsReady) {
     return (
       <View style={styles.splashContainer}>
         <StatusBar style={isDark ? 'light' : 'dark'} />
