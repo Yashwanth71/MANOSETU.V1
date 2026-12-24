@@ -5,6 +5,7 @@ import SettingsScreen from '../screens/SettingsScreen';
 import JournalScreen from '../screens/JournalScreen';
 import MoodCheckInScreen from '../screens/MoodCheckInScreen';
 import BreathingPracticeScreen from '../screens/BreathingPracticeScreen';
+import { nestedStackScreenOptions } from './stackOptions';
 
 const Stack = createNativeStackNavigator();
 
@@ -13,7 +14,7 @@ const Stack = createNativeStackNavigator();
  */
 export default function ProfileStack({ onSessionReset }) {
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Navigator screenOptions={nestedStackScreenOptions}>
       <Stack.Screen name="ProfileMain" component={ProfileScreen} />
       <Stack.Screen name="Settings">
         {(props) => <SettingsScreen {...props} onSessionReset={onSessionReset} />}

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -7,6 +7,7 @@ import {
   ScrollView,
   Modal,
   TextInput,
+  Animated,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -24,6 +25,8 @@ import {
 } from '../data/exploreCategories';
 import PrimaryButton from '../components/ui/PrimaryButton';
 import SurfaceCard from '../components/ui/SurfaceCard';
+import ScreenFade from '../components/ui/ScreenFade';
+import { MOTION, USE_NATIVE_DRIVER, useReducedMotion } from '../utils/motion';
 
 /**
  * Explore / Toolkit — chunked 2×2 categories (Wellbeing, Academic, Sleep, Focus),
@@ -36,6 +39,79 @@ export default function ExploreScreen({ navigation, route }) {
   const [category, setCategory] = useState(initialCategory);
   const [query, setQuery] = useState('');
   const [detail, setDetail] = useState(null);
+  const reduced = useReducedMotion();
+  const backdropOpacity = useRef(new Animated.Value(0)).current;
+  const sheetY = useRef(new Animated.Value(28)).current;
+  const closing = useRef(false);
+
+  const hideSheet = () => {
+    backdropOpacity.setValue(0);
+    sheetY.setValue(28);
+  };
+
+  const openDetail = (item) => {
+    closing.current = false;
+    // Park the sheet before the modal paints, including after a close that
+    // skipped the exit animation.
+    if (!reduced) hideSheet();
+    setDetail(item);
+  };
+
+  const closeDetail = () => {
+    if (!detail || closing.current) return;
+    if (reduced) {
+      hideSheet();
+      setDetail(null);
+      return;
+    }
+    closing.current = true;
+    Animated.parallel([
+      Animated.timing(backdropOpacity, {
+        toValue: 0,
+        duration: MOTION.exit,
+        easing: MOTION.easeOut,
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+      Animated.timing(sheetY, {
+        toValue: 28,
+        duration: MOTION.exit,
+        easing: MOTION.easeOut,
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+    ]).start(({ finished }) => {
+      if (finished) {
+        hideSheet();
+        setDetail(null);
+      }
+      closing.current = false;
+    });
+  };
+
+  useLayoutEffect(() => {
+    if (!detail) return undefined;
+    if (reduced) {
+      backdropOpacity.setValue(1);
+      sheetY.setValue(0);
+      return undefined;
+    }
+    hideSheet();
+    const anim = Animated.parallel([
+      Animated.timing(backdropOpacity, {
+        toValue: 1,
+        duration: MOTION.enter,
+        easing: MOTION.easeOut,
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+      Animated.timing(sheetY, {
+        toValue: 0,
+        duration: MOTION.sheet,
+        easing: MOTION.easeOut,
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+    ]);
+    anim.start();
+    return () => anim.stop();
+  }, [detail, reduced, backdropOpacity, sheetY]);
 
   const activeCat = EXPLORE_CATEGORIES.find((c) => c.id === category) || null;
   const needSet = activeCat ? new Set(activeCat.needIds) : null;
@@ -73,6 +149,7 @@ export default function ExploreScreen({ navigation, route }) {
   };
 
   return (
+    <ScreenFade>
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.topBar}>
         <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()} accessibilityLabel="Back">
@@ -168,7 +245,7 @@ export default function ExploreScreen({ navigation, route }) {
 
         <Text style={styles.sectionTitle}>Grounding</Text>
         {grounding.map((item) => (
-          <TouchableOpacity key={item.id} style={styles.listRow} onPress={() => setDetail(item)}>
+          <TouchableOpacity key={item.id} style={styles.listRow} onPress={() => openDetail(item)}>
             <View style={[styles.listOrb, { backgroundColor: theme.brand.wellnessSoft }]}>
               <Ionicons name="footsteps-outline" size={16} color={theme.brand.wellness} />
             </View>
@@ -186,7 +263,7 @@ export default function ExploreScreen({ navigation, route }) {
           <>
             <Text style={styles.sectionTitle}>Sleep wind-downs</Text>
             {sleep.map((item) => (
-              <TouchableOpacity key={item.id} style={styles.listRow} onPress={() => setDetail(item)}>
+              <TouchableOpacity key={item.id} style={styles.listRow} onPress={() => openDetail(item)}>
                 <View style={[styles.listOrb, { backgroundColor: categoryOrbSoft(theme, 'ultraviolet') }]}>
                   <Ionicons name="moon-outline" size={16} color={theme.brand.therapy} />
                 </View>
@@ -204,7 +281,7 @@ export default function ExploreScreen({ navigation, route }) {
 
         <Text style={styles.sectionTitle}>Short reads</Text>
         {reads.map((item) => (
-          <TouchableOpacity key={item.id} style={styles.listRow} onPress={() => setDetail(item)}>
+          <TouchableOpacity key={item.id} style={styles.listRow} onPress={() => openDetail(item)}>
             <View style={[styles.listOrb, { backgroundColor: theme.brand.accentSoft }]}>
               <Ionicons name="book-outline" size={16} color={theme.brand.accentText} />
             </View>
@@ -217,36 +294,40 @@ export default function ExploreScreen({ navigation, route }) {
         ))}
       </ScrollView>
 
-      <Modal visible={!!detail} animationType="slide" transparent onRequestClose={() => setDetail(null)}>
-        <View style={styles.modalBackdrop}>
-          <SurfaceCard style={styles.modalCard} radius="lg">
-            <Text style={styles.modalTitle}>{detail?.title}</Text>
-            <Text style={styles.modalBody}>{detail?.body}</Text>
-            {detail?.steps?.length ? (
-              <View style={styles.steps}>
-                {detail.steps.map((s, i) => (
-                  <Text key={`${detail.id}-${i}`} style={styles.step}>
-                    {i + 1}. {s}
-                  </Text>
-                ))}
-              </View>
-            ) : null}
-            {detail?.kind === 'Write' ? (
-              <PrimaryButton
-                label="Write in Journal"
-                onPress={() => {
-                  const promptText = detail.body || detail.title;
-                  setDetail(null);
-                  navigation.navigate('Journal', { openComposer: true, prompt: promptText });
-                }}
-                style={{ marginBottom: 10 }}
-              />
-            ) : null}
-            <PrimaryButton label="Close" onPress={() => setDetail(null)} variant="soft" />
-          </SurfaceCard>
-        </View>
+      <Modal visible={!!detail} animationType="none" transparent onRequestClose={closeDetail}>
+        <Animated.View style={[styles.modalBackdrop, { opacity: backdropOpacity }]}>
+          <Animated.View style={{ transform: [{ translateY: sheetY }] }}>
+            <SurfaceCard style={styles.modalCard} radius="lg">
+              <Text style={styles.modalTitle}>{detail?.title}</Text>
+              <Text style={styles.modalBody}>{detail?.body}</Text>
+              {detail?.steps?.length ? (
+                <View style={styles.steps}>
+                  {detail.steps.map((s, i) => (
+                    <Text key={`${detail.id}-${i}`} style={styles.step}>
+                      {i + 1}. {s}
+                    </Text>
+                  ))}
+                </View>
+              ) : null}
+              {detail?.kind === 'Write' ? (
+                <PrimaryButton
+                  label="Write in Journal"
+                  onPress={() => {
+                    const promptText = detail.body || detail.title;
+                    hideSheet();
+                    setDetail(null);
+                    navigation.navigate('Journal', { openComposer: true, prompt: promptText });
+                  }}
+                  style={{ marginBottom: 10 }}
+                />
+              ) : null}
+              <PrimaryButton label="Close" onPress={closeDetail} variant="soft" />
+            </SurfaceCard>
+          </Animated.View>
+        </Animated.View>
       </Modal>
     </SafeAreaView>
+    </ScreenFade>
   );
 }
 
