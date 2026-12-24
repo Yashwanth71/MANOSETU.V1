@@ -5,16 +5,18 @@ import {
   StyleSheet,
   TouchableOpacity,
   Animated,
-  AccessibilityInfo,
-  Platform,
+  AppState,
 } from 'react-native';
 import { useTheme, fontFamily } from '../theme';
+import { MOTION, USE_NATIVE_DRIVER, useReducedMotion } from '../utils/motion';
 
-const USE_NATIVE_DRIVER = Platform.OS !== 'web';
+const REST_SCALE = 0.78;
+const FULL_SCALE = 1;
+const DEFAULT_PHASES = [4, 0, 6, 0];
 
 function phaseAt(elapsedMs, phases) {
   const total = phases.reduce((a, b) => a + b, 0) * 1000;
-  if (!total) return { index: 0, remaining: 0, scale: 0.85 };
+  if (!total) return { index: 0, remaining: 0, scale: REST_SCALE };
   const time = ((Math.max(0, elapsedMs) % total) + total) % total;
   let start = 0;
   for (let i = 0; i < phases.length; i += 1) {
@@ -23,11 +25,11 @@ function phaseAt(elapsedMs, phases) {
     if (time < start + length) {
       const t = (time - start) / length;
       const eased = (1 - Math.cos(Math.PI * t)) / 2;
-      let scale = 0.78;
-      if (i === 0) scale = 0.78 + 0.22 * eased;
-      else if (i === 1) scale = 1;
-      else if (i === 2) scale = 1 - 0.22 * eased;
-      else scale = 0.78;
+      let scale = REST_SCALE;
+      if (i === 0) scale = REST_SCALE + (FULL_SCALE - REST_SCALE) * eased;
+      else if (i === 1) scale = FULL_SCALE;
+      else if (i === 2) scale = FULL_SCALE - (FULL_SCALE - REST_SCALE) * eased;
+      else scale = REST_SCALE;
       return {
         index: i,
         remaining: Math.ceil((length - (time - start)) / 1000),
@@ -36,11 +38,13 @@ function phaseAt(elapsedMs, phases) {
     }
     start += length;
   }
-  return { index: 0, remaining: 0, scale: 0.85 };
+  return { index: 0, remaining: 0, scale: REST_SCALE };
 }
 
 /**
- * Calm-style breathing orbit — expand on inhale, contract on exhale.
+ * Calm-style breathing orbit — expand on inhale, hold, contract on exhale.
+ * The sphere follows the elapsed clock directly so phase changes do not restart
+ * a short timing and stutter.
  */
 export default function BreathingSession({
   technique,
@@ -50,36 +54,45 @@ export default function BreathingSession({
 }) {
   const { theme } = useTheme();
   const styles = useMemo(() => createStyles(theme, compact), [theme, compact]);
+  const reduced = useReducedMotion();
   const [elapsed, setElapsed] = useState(0);
   const [running, setRunning] = useState(false);
-  const [reduced, setReduced] = useState(false);
+  const [uiPhase, setUiPhase] = useState({ index: 0, remaining: 0 });
   const last = useRef(null);
   const finished = useRef(false);
-  const scaleAnim = useRef(new Animated.Value(0.85)).current;
+  const elapsedRef = useRef(0);
+  const scaleAnim = useRef(new Animated.Value(REST_SCALE)).current;
+  const labelOpacity = useRef(new Animated.Value(1)).current;
+  const lastLabel = useRef('');
 
   const duration = Math.max(1, minutes) * 60 * 1000;
-  const phases = technique?.phases || [4, 0, 6, 0];
+  const phases = technique?.phases || DEFAULT_PHASES;
   const labels = technique?.labels || ['Breathe in', '', 'Breathe out', ''];
-  const phase = phaseAt(elapsed, phases);
   const remaining = Math.ceil((duration - elapsed) / 1000);
-  const label = labels[phase.index] || 'Breathe';
+  const label = labels[uiPhase.index] || 'Breathe';
+  const done = elapsed >= duration;
+  const displayLabel = done
+    ? 'A little space, made.'
+    : running
+      ? label || 'Continue'
+      : elapsed > 0
+        ? 'Paused, at your pace.'
+        : 'Begin when you’re ready.';
 
   useEffect(() => {
-    let mounted = true;
-    AccessibilityInfo.isReduceMotionEnabled?.().then((v) => {
-      if (mounted) setReduced(!!v);
-    });
-    return () => {
-      mounted = false;
-    };
-  }, []);
-
-  useEffect(() => {
+    elapsedRef.current = 0;
     setElapsed(0);
     setRunning(false);
+    setUiPhase({ index: 0, remaining: phases[0] || 0 });
     finished.current = false;
-    scaleAnim.setValue(0.85);
-  }, [technique?.id, minutes, scaleAnim]);
+    last.current = null;
+    scaleAnim.stopAnimation();
+    scaleAnim.setValue(REST_SCALE);
+  }, [technique?.id, minutes, scaleAnim, phases]);
+
+  useEffect(() => {
+    if (reduced) scaleAnim.setValue(1);
+  }, [reduced, scaleAnim]);
 
   useEffect(() => {
     if (!running) {
@@ -90,7 +103,22 @@ export default function BreathingSession({
     const tick = (now) => {
       if (last.current != null) {
         const delta = now - last.current;
-        setElapsed((v) => Math.min(duration, v + Math.max(0, delta)));
+        const next = Math.min(duration, elapsedRef.current + Math.max(0, delta));
+        elapsedRef.current = next;
+        const phase = phaseAt(next, phases);
+        scaleAnim.setValue(reduced ? 1 : phase.scale);
+        setUiPhase((prev) =>
+          prev.index === phase.index && prev.remaining === phase.remaining
+            ? prev
+            : { index: phase.index, remaining: phase.remaining }
+        );
+        // Update the visible timer about four times a second so the sphere
+        // can stay on the animation clock without a React render every frame.
+        // Completion always publishes the final elapsed value.
+        setElapsed((prev) => {
+          if (next >= duration) return duration;
+          return Math.floor(prev / 250) === Math.floor(next / 250) ? prev : next;
+        });
       }
       last.current = now;
       id = requestAnimationFrame(tick);
@@ -100,64 +128,97 @@ export default function BreathingSession({
       cancelAnimationFrame(id);
       last.current = null;
     };
-  }, [running, duration]);
+  }, [running, duration, phases, reduced, scaleAnim]);
 
   useEffect(() => {
-    if (elapsed >= duration && !finished.current) {
+    if (elapsedRef.current >= duration && !finished.current && (running || elapsed >= duration)) {
+      if (elapsed < duration && elapsedRef.current < duration) return;
       finished.current = true;
       setRunning(false);
+      setElapsed(duration);
       onComplete?.();
     }
-  }, [elapsed, duration, onComplete]);
+  }, [elapsed, duration, onComplete, running]);
 
   useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') setRunning(false);
+    });
+    return () => sub.remove();
+  }, []);
+
+  useEffect(() => {
+    if (displayLabel === lastLabel.current) return undefined;
+    lastLabel.current = displayLabel;
+    if (reduced) {
+      labelOpacity.setValue(1);
+      return undefined;
+    }
+    labelOpacity.setValue(0.35);
+    const anim = Animated.timing(labelOpacity, {
+      toValue: 1,
+      duration: MOTION.enter,
+      easing: MOTION.easeOut,
+      useNativeDriver: USE_NATIVE_DRIVER,
+    });
+    anim.start();
+    return () => anim.stop();
+  }, [displayLabel, labelOpacity, reduced]);
+
+  const resetSession = () => {
+    setRunning(false);
+    finished.current = false;
+    elapsedRef.current = 0;
+    setElapsed(0);
+    setUiPhase({ index: 0, remaining: phases[0] || 0 });
+    last.current = null;
     if (reduced) {
       scaleAnim.setValue(1);
       return;
     }
     Animated.timing(scaleAnim, {
-      toValue: phase.scale,
-      duration: 280,
+      toValue: REST_SCALE,
+      duration: MOTION.sheet,
+      easing: MOTION.easeInOut,
       useNativeDriver: USE_NATIVE_DRIVER,
     }).start();
-  }, [phase.scale, reduced, scaleAnim]);
+  };
 
   const mm = Math.floor(Math.max(0, remaining) / 60);
   const ss = String(Math.max(0, remaining) % 60).padStart(2, '0');
   const pattern = phases.filter((p) => p > 0).join(' · ');
-  const done = elapsed >= duration;
 
   return (
     <View style={styles.wrap}>
       <Text style={styles.eyebrow}>{technique?.name?.toUpperCase() || 'BREATHING'}</Text>
       <View style={styles.orbit}>
         <Animated.View style={[styles.sphere, { transform: [{ scale: scaleAnim }] }]}>
-          <Text style={styles.orbNumber}>{running ? phase.remaining : '○'}</Text>
+          <Text style={styles.orbNumber}>{running ? uiPhase.remaining : '○'}</Text>
         </Animated.View>
       </View>
-      <Text style={styles.phaseLabel} accessibilityLiveRegion="polite">
-        {done ? 'A little space, made.' : running ? label || 'Continue' : 'Begin when you’re ready.'}
-      </Text>
+      <Animated.Text style={[styles.phaseLabel, { opacity: labelOpacity }]} accessibilityLiveRegion="polite">
+        {displayLabel}
+      </Animated.Text>
       <Text style={styles.timer}>
         {mm}:{ss}
       </Text>
-      <Text style={styles.pattern}>{pattern} seconds · {technique?.tag}</Text>
+      <Text style={styles.pattern}>
+        {pattern} seconds · {technique?.tag}
+      </Text>
       <View style={styles.row}>
         <TouchableOpacity
           style={[styles.primaryBtn, done && styles.btnDisabled]}
           disabled={done}
-          onPress={() => setRunning((v) => !v)}
+          onPress={() =>
+            setRunning((v) => {
+              if (v) setElapsed(elapsedRef.current);
+              return !v;
+            })
+          }
         >
           <Text style={styles.primaryText}>{running ? 'Pause' : elapsed > 0 ? 'Resume' : 'Begin'}</Text>
         </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.secondaryBtn}
-          onPress={() => {
-            setRunning(false);
-            setElapsed(0);
-            finished.current = false;
-          }}
-        >
+        <TouchableOpacity style={styles.secondaryBtn} onPress={resetSession}>
           <Text style={styles.secondaryText}>Reset</Text>
         </TouchableOpacity>
       </View>

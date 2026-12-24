@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -8,6 +8,7 @@ import {
   FlatList,
   KeyboardAvoidingView,
   Platform,
+  Animated,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -16,6 +17,7 @@ import { useTheme, fontFamily } from '../theme';
 import { bumpAnalytics, saveJournalEntry } from '../storage/secureStore';
 import SosButton from '../components/ui/SosButton';
 import { showAlert } from '../utils/alert';
+import { MOTION, USE_NATIVE_DRIVER, useReducedMotion } from '../utils/motion';
 
 const PATHS = [
   {
@@ -123,6 +125,97 @@ function inferTopicFromText(userText) {
   return null;
 }
 
+function MessageEnter({ id, seenIds, reduced, children }) {
+  const animate = useRef(!seenIds.current.has(id)).current;
+  const opacity = useRef(new Animated.Value(animate && !reduced ? 0 : 1)).current;
+  const translateY = useRef(new Animated.Value(animate && !reduced ? 8 : 0)).current;
+
+  useEffect(() => {
+    seenIds.current.add(id);
+  }, [id, seenIds]);
+
+  useEffect(() => {
+    if (!animate || reduced) {
+      opacity.setValue(1);
+      translateY.setValue(0);
+      return undefined;
+    }
+    const anim = Animated.parallel([
+      Animated.timing(opacity, {
+        toValue: 1,
+        duration: MOTION.enter,
+        easing: MOTION.easeOut,
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+      Animated.timing(translateY, {
+        toValue: 0,
+        duration: MOTION.enter,
+        easing: MOTION.easeOut,
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+    ]);
+    anim.start();
+    return () => anim.stop();
+  }, [animate, opacity, reduced, translateY]);
+
+  return (
+    <Animated.View style={{ opacity, transform: [{ translateY }] }}>{children}</Animated.View>
+  );
+}
+
+function TypingDots({ color, reduced }) {
+  const a = useRef(new Animated.Value(0.35)).current;
+  const b = useRef(new Animated.Value(0.35)).current;
+  const c = useRef(new Animated.Value(0.35)).current;
+
+  useEffect(() => {
+    if (reduced) {
+      a.setValue(0.8);
+      b.setValue(0.8);
+      c.setValue(0.8);
+      return undefined;
+    }
+    const pulse = (value, delay) =>
+      Animated.loop(
+        Animated.sequence([
+          Animated.delay(delay),
+          Animated.timing(value, {
+            toValue: 1,
+            duration: 280,
+            easing: MOTION.easeInOut,
+            useNativeDriver: USE_NATIVE_DRIVER,
+          }),
+          Animated.timing(value, {
+            toValue: 0.35,
+            duration: 280,
+            easing: MOTION.easeInOut,
+            useNativeDriver: USE_NATIVE_DRIVER,
+          }),
+        ])
+      );
+    const loops = [pulse(a, 0), pulse(b, 120), pulse(c, 240)];
+    loops.forEach((loop) => loop.start());
+    return () => loops.forEach((loop) => loop.stop());
+  }, [a, b, c, reduced]);
+
+  return (
+    <View style={{ flexDirection: 'row', gap: 5, paddingVertical: 4 }}>
+      {[a, b, c].map((value, index) => (
+        <Animated.View
+          key={index}
+          style={{
+            width: 7,
+            height: 7,
+            borderRadius: 4,
+            backgroundColor: color,
+            opacity: value,
+          }}
+        />
+      ))}
+    </View>
+  );
+}
+
 /**
  * Manas companion — Just talk vs Specific problem; stuck → tool card;
  * Finish → auto journal stub. SOS + Therapist shortcut always visible.
@@ -131,6 +224,7 @@ export default function ChatScreen() {
   const { theme } = useTheme();
   const navigation = useNavigation();
   const styles = useMemo(() => createStyles(theme), [theme]);
+  const reduced = useReducedMotion();
   const [path, setPath] = useState(null);
   const [messages, setMessages] = useState([]);
   const [draft, setDraft] = useState('');
@@ -139,25 +233,88 @@ export default function ChatScreen() {
   const [stuckCount, setStuckCount] = useState(0);
   const [finishing, setFinishing] = useState(false);
   const listRef = useRef(null);
+  const seenIds = useRef(new Set());
+  const pathOpacity = useRef(new Animated.Value(1)).current;
+  const chatOpacity = useRef(new Animated.Value(0)).current;
+  const sendScale = useRef(new Animated.Value(1)).current;
+  const chipsOpacity = useRef(new Animated.Value(1)).current;
 
   const started = path !== null;
+  const canSend = Boolean(draft.trim()) && !sending;
+  const showTopicChips = path === 'problem' && messages.length <= 2;
+
+  const scrollToLatest = (animated = true) => {
+    requestAnimationFrame(() => {
+      listRef.current?.scrollToEnd({ animated: animated && !reduced });
+    });
+  };
 
   const append = (msg) => {
     setMessages((prev) => [...prev, msg]);
-    setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 80);
+    scrollToLatest(true);
   };
+
+  useEffect(() => {
+    if (!started) return undefined;
+    if (reduced) {
+      pathOpacity.setValue(0);
+      chatOpacity.setValue(1);
+      return undefined;
+    }
+    const anim = Animated.parallel([
+      Animated.timing(pathOpacity, {
+        toValue: 0,
+        duration: MOTION.exit,
+        easing: MOTION.easeOut,
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+      Animated.timing(chatOpacity, {
+        toValue: 1,
+        duration: MOTION.enter,
+        easing: MOTION.easeOut,
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+    ]);
+    anim.start();
+    return () => anim.stop();
+  }, [started, pathOpacity, chatOpacity, reduced]);
+
+  useEffect(() => {
+    Animated.timing(sendScale, {
+      toValue: canSend ? 1 : 0.96,
+      duration: reduced ? 0 : 160,
+      easing: MOTION.easeOut,
+      useNativeDriver: USE_NATIVE_DRIVER,
+    }).start();
+  }, [canSend, reduced, sendScale]);
+
+  useEffect(() => {
+    if (reduced) {
+      chipsOpacity.setValue(1);
+      return undefined;
+    }
+    chipsOpacity.setValue(0.4);
+    const anim = Animated.timing(chipsOpacity, {
+      toValue: 1,
+      duration: MOTION.enter,
+      easing: MOTION.easeOut,
+      useNativeDriver: USE_NATIVE_DRIVER,
+    });
+    anim.start();
+    return () => anim.stop();
+  }, [showTopicChips, chipsOpacity, reduced]);
 
   const choosePath = (next) => {
     setPath(next.id);
     bumpAnalytics('manasSessions');
-    setMessages([
-      makeMsg(
-        next.id === 'talk'
-          ? "I'm here to listen. Say whatever you need — no fixing unless you ask."
-          : "What's weighing on you most? Pick a lane, or type in your own words.",
-        'ai'
-      ),
-    ]);
+    const greeting = makeMsg(
+      next.id === 'talk'
+        ? "I'm here to listen. Say whatever you need — no fixing unless you ask."
+        : "What's weighing on you most? Pick a lane, or type in your own words.",
+      'ai'
+    );
+    seenIds.current.add(greeting.id);
+    setMessages([greeting]);
   };
 
   const openTool = (card) => {
@@ -185,7 +342,7 @@ export default function ChatScreen() {
         ),
       ];
     });
-    setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 80);
+    scrollToLatest(true);
   };
 
   const reflectiveReply = (userText, currentPath, currentTopic) => {
@@ -311,53 +468,33 @@ export default function ChatScreen() {
     navigation.navigate('Therapy');
   };
 
-  if (!started) {
+  const renderMessage = ({ item }) => {
     return (
-      <SafeAreaView style={styles.container} edges={['top']}>
-        <View style={styles.header}>
-          <View style={styles.avatar}>
-            <View style={styles.avatarCore} />
-          </View>
-          <View style={styles.headerCopy}>
-            <Text style={styles.headerTitle}>Manas</Text>
-            <Text style={styles.headerSub}>Private · Always available</Text>
-          </View>
-          <SosButton compact />
-        </View>
-
-        <View style={styles.pathBody}>
-          <Text style={styles.pathEyebrow}>How do you want to begin?</Text>
-          <Text style={styles.pathTitle}>I'm here with you</Text>
-          <Text style={styles.pathSub}>
-            Choose a path. If you get stuck, I'll offer a real tool — not another abstract question.
+      <MessageEnter id={item.id} seenIds={seenIds} reduced={reduced}>
+        <View style={[styles.bubble, item.sender === 'ai' ? styles.aiBubble : styles.userBubble]}>
+          <Text style={[styles.messageText, item.sender === 'user' && styles.userMessageText]}>
+            {item.text}
           </Text>
-
-          {PATHS.map((p) => (
-            <TouchableOpacity
-              key={p.id}
-              style={styles.pathCard}
-              onPress={() => choosePath(p)}
-              activeOpacity={0.88}
-            >
-              <View style={styles.pathOrb}>
-                <Ionicons name={p.icon} size={20} color={theme.brand.companion} />
-              </View>
-              <View style={styles.pathCopy}>
-                <Text style={styles.pathCardTitle}>{p.title}</Text>
-                <Text style={styles.pathCardSub}>{p.subtitle}</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color={theme.text.muted} />
-            </TouchableOpacity>
-          ))}
-
-          <TouchableOpacity style={styles.therapyLink} onPress={openTherapy}>
-            <Ionicons name="heart-outline" size={16} color={theme.brand.therapy} />
-            <Text style={styles.therapyLinkText}>Prefer a human therapist?</Text>
-          </TouchableOpacity>
         </View>
-      </SafeAreaView>
+        {item.tool ? (
+          <TouchableOpacity
+            style={styles.toolCard}
+            onPress={() => openTool(item.tool)}
+            activeOpacity={0.88}
+          >
+            <View style={styles.toolOrb}>
+              <Ionicons name="leaf-outline" size={16} color={theme.brand.primary} />
+            </View>
+            <View style={styles.toolCopy}>
+              <Text style={styles.toolTitle}>{item.tool.title}</Text>
+              <Text style={styles.toolBody}>{item.tool.body}</Text>
+            </View>
+            <Text style={styles.toolCta}>Try</Text>
+          </TouchableOpacity>
+        ) : null}
+      </MessageEnter>
     );
-  }
+  };
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -368,105 +505,141 @@ export default function ChatScreen() {
         <View style={styles.headerCopy}>
           <Text style={styles.headerTitle}>Manas</Text>
           <Text style={styles.headerSub}>
-            {path === 'talk' ? 'Just talking' : 'Working through it'} · Private
+            {started
+              ? `${path === 'talk' ? 'Just talking' : 'Working through it'} · Private`
+              : 'Private · Always available'}
           </Text>
         </View>
-        <TouchableOpacity onPress={openTherapy} style={styles.therapyChip} accessibilityLabel="Therapy">
-          <Ionicons name="heart-outline" size={14} color={theme.brand.therapy} />
-        </TouchableOpacity>
+        {started ? (
+          <TouchableOpacity onPress={openTherapy} style={styles.therapyChip} accessibilityLabel="Therapy">
+            <Ionicons name="heart-outline" size={14} color={theme.brand.therapy} />
+          </TouchableOpacity>
+        ) : null}
         <SosButton compact />
       </View>
 
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={8}
-      >
-        <FlatList
-          ref={listRef}
-          data={messages}
-          keyExtractor={(item) => item.id}
-          renderItem={({ item }) => (
-            <View>
-              <View style={[styles.bubble, item.sender === 'ai' ? styles.aiBubble : styles.userBubble]}>
-                <Text style={[styles.messageText, item.sender === 'user' && styles.userMessageText]}>
-                  {item.text}
-                </Text>
-              </View>
-              {item.tool ? (
-                <TouchableOpacity
-                  style={styles.toolCard}
-                  onPress={() => openTool(item.tool)}
-                  activeOpacity={0.88}
-                >
-                  <View style={styles.toolOrb}>
-                    <Ionicons name="leaf-outline" size={16} color={theme.brand.primary} />
-                  </View>
-                  <View style={styles.toolCopy}>
-                    <Text style={styles.toolTitle}>{item.tool.title}</Text>
-                    <Text style={styles.toolBody}>{item.tool.body}</Text>
-                  </View>
-                  <Text style={styles.toolCta}>Try</Text>
-                </TouchableOpacity>
-              ) : null}
-            </View>
-          )}
-          contentContainerStyle={styles.chatList}
-          onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
-        />
+      <View style={styles.stage}>
+        <Animated.View
+          pointerEvents={started ? 'none' : 'auto'}
+          style={[styles.layer, { opacity: pathOpacity }]}
+        >
+          <View style={styles.pathBody}>
+            <Text style={styles.pathEyebrow}>How do you want to begin?</Text>
+            <Text style={styles.pathTitle}>I'm here with you</Text>
+            <Text style={styles.pathSub}>
+              Choose a path. If you get stuck, I'll offer a real tool — not another abstract question.
+            </Text>
 
-        {path === 'problem' && messages.length <= 2 ? (
-          <View style={styles.chipsRow}>
-            {TOPIC_CHIPS.map((chip) => (
+            {PATHS.map((p) => (
               <TouchableOpacity
-                key={chip.id}
-                style={styles.chip}
-                onPress={() => sendText(chip.label, { topic: chip.id })}
-                disabled={sending}
+                key={p.id}
+                style={styles.pathCard}
+                onPress={() => choosePath(p)}
+                activeOpacity={0.88}
               >
-                <Text style={styles.chipText}>{chip.label}</Text>
+                <View style={styles.pathOrb}>
+                  <Ionicons name={p.icon} size={20} color={theme.brand.companion} />
+                </View>
+                <View style={styles.pathCopy}>
+                  <Text style={styles.pathCardTitle}>{p.title}</Text>
+                  <Text style={styles.pathCardSub}>{p.subtitle}</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={theme.text.muted} />
               </TouchableOpacity>
             ))}
-          </View>
-        ) : (
-          <View style={styles.chipsRow}>
-            <TouchableOpacity
-              style={styles.chip}
-              onPress={() => offerToolCard(topic || 'default')}
-              disabled={sending}
-            >
-              <Text style={styles.chipText}>Offer a tool</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.chip, styles.finishChip]}
-              onPress={finishToJournal}
-              disabled={finishing || messages.length < 2}
-            >
-              <Text style={[styles.chipText, styles.finishChipText]}>Finish → Journal</Text>
-            </TouchableOpacity>
-          </View>
-        )}
 
-        <View style={styles.inputContainer}>
-          <TextInput
-            style={styles.input}
-            placeholder="Share what's on your mind…"
-            placeholderTextColor={theme.text.muted}
-            value={draft}
-            onChangeText={setDraft}
-            onSubmitEditing={() => sendText()}
-            returnKeyType="send"
-            editable={!sending}
-          />
-          <TouchableOpacity
-            style={[styles.sendButton, (!draft.trim() || sending) && styles.sendDisabled]}
-            onPress={() => sendText()}
-            disabled={!draft.trim() || sending}
+            <TouchableOpacity style={styles.therapyLink} onPress={openTherapy}>
+              <Ionicons name="heart-outline" size={16} color={theme.brand.therapy} />
+              <Text style={styles.therapyLinkText}>Prefer a human therapist?</Text>
+            </TouchableOpacity>
+          </View>
+        </Animated.View>
+
+        <Animated.View
+          pointerEvents={started ? 'auto' : 'none'}
+          style={[styles.layer, { opacity: chatOpacity }]}
+        >
+          <KeyboardAvoidingView
+            style={styles.flex}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+            keyboardVerticalOffset={8}
           >
-            <Text style={styles.sendText}>Send</Text>
-          </TouchableOpacity>
-        </View>
-      </KeyboardAvoidingView>
+            <FlatList
+              ref={listRef}
+              data={messages}
+              keyExtractor={(item) => item.id}
+              renderItem={renderMessage}
+              extraData={sending}
+              contentContainerStyle={styles.chatList}
+              keyboardShouldPersistTaps="handled"
+              onContentSizeChange={() => scrollToLatest(true)}
+              ListFooterComponent={
+                sending ? (
+                  <View style={[styles.bubble, styles.aiBubble, styles.typingBubble]}>
+                    <TypingDots color={theme.brand.companion} reduced={reduced} />
+                  </View>
+                ) : (
+                  <View style={styles.typingSpacer} />
+                )
+              }
+            />
+
+            <Animated.View style={[styles.chipsRow, { opacity: chipsOpacity }]}>
+              {showTopicChips ? (
+                TOPIC_CHIPS.map((chip) => (
+                  <TouchableOpacity
+                    key={chip.id}
+                    style={styles.chip}
+                    onPress={() => sendText(chip.label, { topic: chip.id })}
+                    disabled={sending}
+                  >
+                    <Text style={styles.chipText}>{chip.label}</Text>
+                  </TouchableOpacity>
+                ))
+              ) : (
+                <>
+                  <TouchableOpacity
+                    style={styles.chip}
+                    onPress={() => offerToolCard(topic || 'default')}
+                    disabled={sending}
+                  >
+                    <Text style={styles.chipText}>Offer a tool</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.chip, styles.finishChip]}
+                    onPress={finishToJournal}
+                    disabled={finishing || messages.length < 2}
+                  >
+                    <Text style={[styles.chipText, styles.finishChipText]}>Finish → Journal</Text>
+                  </TouchableOpacity>
+                </>
+              )}
+            </Animated.View>
+
+            <View style={styles.inputContainer}>
+              <TextInput
+                style={styles.input}
+                placeholder="Share what's on your mind…"
+                placeholderTextColor={theme.text.muted}
+                value={draft}
+                onChangeText={setDraft}
+                onSubmitEditing={() => sendText()}
+                returnKeyType="send"
+                editable={!sending}
+              />
+              <Animated.View style={{ transform: [{ scale: sendScale }], opacity: canSend ? 1 : 0.4 }}>
+                <TouchableOpacity
+                  style={styles.sendButton}
+                  onPress={() => sendText()}
+                  disabled={!canSend}
+                >
+                  <Text style={styles.sendText}>Send</Text>
+                </TouchableOpacity>
+              </Animated.View>
+            </View>
+          </KeyboardAvoidingView>
+        </Animated.View>
+      </View>
     </SafeAreaView>
   );
 }
@@ -475,6 +648,10 @@ function createStyles(theme) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: theme.background.app },
     flex: { flex: 1 },
+    stage: { flex: 1 },
+    layer: {
+      ...StyleSheet.absoluteFillObject,
+    },
     header: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -589,7 +766,9 @@ function createStyles(theme) {
       fontSize: 14,
       color: theme.brand.therapy,
     },
-    chatList: { padding: 16, paddingBottom: 8 },
+    chatList: { padding: 16, paddingBottom: 8, flexGrow: 1 },
+    typingBubble: { marginTop: 2, paddingVertical: 10 },
+    typingSpacer: { height: 8 },
     bubble: {
       paddingVertical: 12,
       paddingHorizontal: 16,
@@ -661,6 +840,7 @@ function createStyles(theme) {
       gap: 8,
       paddingHorizontal: 12,
       paddingBottom: 8,
+      minHeight: 44,
     },
     chip: {
       backgroundColor: theme.background.surface,
@@ -709,9 +889,9 @@ function createStyles(theme) {
       paddingHorizontal: 18,
       justifyContent: 'center',
       minWidth: 72,
+      minHeight: 46,
       alignItems: 'center',
     },
-    sendDisabled: { opacity: 0.4 },
     sendText: {
       fontFamily: fontFamily.bold,
       color: theme.text.onPrimary,

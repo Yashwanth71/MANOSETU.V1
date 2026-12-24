@@ -13,6 +13,7 @@ import BreathingSession from '../components/BreathingSession';
 import { BREATHING_TECHNIQUES } from '../data/exploreCatalog';
 import { bumpAnalytics } from '../storage/secureStore';
 import { showAlert } from '../utils/alert';
+import ScreenFade from '../components/ui/ScreenFade';
 
 const DURATIONS = [3, 5, 7];
 
@@ -30,6 +31,7 @@ export default function BreathingPracticeScreen({ navigation, route }) {
     BREATHING_TECHNIQUES.find((t) => t.id === techniqueId) || BREATHING_TECHNIQUES[0];
 
   return (
+    <ScreenFade>
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.topBar}>
         <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
@@ -93,6 +95,7 @@ export default function BreathingPracticeScreen({ navigation, route }) {
         </View>
       </ScrollView>
     </SafeAreaView>
+    </ScreenFade>
   );
 }
 
