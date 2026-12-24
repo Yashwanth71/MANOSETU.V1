@@ -237,6 +237,7 @@ export default function ChatScreen() {
   const [composerHeight, setComposerHeight] = useState(COMPOSER_MIN);
   const [replyError, setReplyError] = useState(null);
   const listRef = useRef(null);
+  const inputRef = useRef(null);
   const seenIds = useRef(new Set());
   const stuckCountRef = useRef(0);
   const replyTimer = useRef(null);
@@ -307,6 +308,9 @@ export default function ChatScreen() {
 
   const resetConversation = () => {
     if (replyTimer.current) clearTimeout(replyTimer.current);
+    // Restore the picker before the cleared chat can paint.
+    pathOpacity.setValue(1);
+    chatOpacity.setValue(0);
     setPath(null);
     setMessages([]);
     setDraft('');
@@ -514,16 +518,35 @@ export default function ChatScreen() {
     navigation.navigate('Therapy');
   };
 
-  const onComposerSize = (event) => {
-    const next = Math.ceil(event.nativeEvent.contentSize.height);
-    const clamped = Math.max(COMPOSER_MIN, Math.min(COMPOSER_MAX, next));
+  const applyComposerHeight = (height) => {
+    const clamped = Math.max(COMPOSER_MIN, Math.min(COMPOSER_MAX, Math.ceil(height)));
     setComposerHeight(clamped);
+  };
+
+  const onComposerSize = (event) => {
+    // Web scrollHeight cannot fall below the current field height, so shrink
+    // is measured separately after the draft changes.
+    if (Platform.OS === 'web') return;
+    applyComposerHeight(event.nativeEvent.contentSize.height);
+  };
+
+  const measureWebComposer = () => {
+    const node = inputRef.current;
+    if (!node || typeof node.scrollHeight !== 'number') return;
+    const previous = node.style.height;
+    node.style.height = '0px';
+    const next = node.scrollHeight;
+    node.style.height = previous;
+    applyComposerHeight(next);
   };
 
   const onComposerKey = (event) => {
     if (Platform.OS !== 'web') return;
-    const key = event.nativeEvent?.key;
-    const shift = event.nativeEvent?.shiftKey;
+    const native = event.nativeEvent || event;
+    // Enter that confirms an IME candidate must not send the draft.
+    if (native.isComposing || native.keyCode === 229 || event.isComposing) return;
+    const key = native.key || event.key;
+    const shift = native.shiftKey ?? event.shiftKey;
     if (key === 'Enter' && !shift) {
       event.preventDefault?.();
       sendText();
@@ -727,6 +750,7 @@ export default function ChatScreen() {
 
             <View style={styles.inputContainer}>
               <TextInput
+                ref={inputRef}
                 style={[
                   styles.input,
                   { height: composerHeight },
@@ -737,7 +761,13 @@ export default function ChatScreen() {
                 value={draft}
                 onChangeText={(text) => {
                   setDraft(text);
-                  if (!text) setComposerHeight(COMPOSER_MIN);
+                  if (!text) {
+                    setComposerHeight(COMPOSER_MIN);
+                    return;
+                  }
+                  if (Platform.OS === 'web') {
+                    requestAnimationFrame(measureWebComposer);
+                  }
                 }}
                 onContentSizeChange={onComposerSize}
                 onKeyPress={onComposerKey}
