@@ -182,7 +182,7 @@ export default function ExploreScreen({ navigation, route }) {
           </TouchableOpacity>
         ))}
 
-        {(category === 'sleep' || !category) && (
+        {sleep.length ? (
           <>
             <Text style={styles.sectionTitle}>Sleep wind-downs</Text>
             {sleep.map((item) => (
@@ -200,7 +200,7 @@ export default function ExploreScreen({ navigation, route }) {
               </TouchableOpacity>
             ))}
           </>
-        )}
+        ) : null}
 
         <Text style={styles.sectionTitle}>Short reads</Text>
         {reads.map((item) => (
