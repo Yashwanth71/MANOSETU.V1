@@ -15,7 +15,8 @@ const DOOR =
 export default function HomeTabIcon({ focused }) {
   const { theme } = useTheme();
   const pill = theme.isDark ? '#4A4744' : '#2C2A28';
-  const fill = theme.isDark ? '#141312' : '#FFFFFF';
+  // Near-black disappeared into the charcoal capsule at tab-bar size.
+  const fill = theme.isDark ? '#D5D1CB' : '#FFFFFF';
 
   return (
     <View
