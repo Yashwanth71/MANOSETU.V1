@@ -244,7 +244,7 @@ function createStyles(theme) {
       paddingVertical: 8,
       borderRadius: theme.radius.full,
     },
-    chipText: { fontSize: 13, color: theme.brand.accent, fontWeight: '600' },
+    chipText: { fontSize: 13, color: theme.brand.accentText, fontWeight: '600' },
     inputContainer: {
       flexDirection: 'row',
       padding: 12,

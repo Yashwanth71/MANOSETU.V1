@@ -220,7 +220,7 @@ function createStyles(theme) {
       justifyContent: 'center',
       marginRight: 12,
     },
-    avatarText: { fontSize: 18, fontWeight: '700', color: theme.brand.accent },
+    avatarText: { fontSize: 18, fontWeight: '700', color: theme.brand.accentText },
     identity: { flex: 1 },
     name: { fontSize: 16, fontWeight: '700', color: theme.text.primary },
     credentials: { fontSize: 12, color: theme.text.muted, marginTop: 2 },
@@ -253,7 +253,7 @@ function createStyles(theme) {
       textTransform: 'uppercase',
     },
     slotValue: { fontSize: 14, fontWeight: '700', color: theme.text.primary, marginTop: 2 },
-    fee: { fontSize: 12, color: theme.brand.accent, fontWeight: '600', marginTop: 2 },
+    fee: { fontSize: 12, color: theme.brand.accentText, fontWeight: '600', marginTop: 2 },
     button: {
       backgroundColor: theme.brand.primary,
       paddingHorizontal: 22,

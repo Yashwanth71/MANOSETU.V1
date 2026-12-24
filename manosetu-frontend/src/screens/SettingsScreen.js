@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -25,6 +25,7 @@ import {
   getPreferences,
   savePreferences,
   saveScreeningStatus,
+  saveSessionMode,
   clearSessionKeepProfilePrefs,
   clearAllUserData,
   saveThemeMode,
@@ -47,6 +48,8 @@ export default function SettingsScreen({ navigation, onSessionReset }) {
     autoSaveMoodNoteToJournal: true,
   });
   const [syncing, setSyncing] = useState(false);
+  const goalsRef = useRef([]);
+  const goalsPersistRef = useRef(Promise.resolve());
 
   const load = useCallback(async () => {
     const [name, savedGoals, id, mode, userPrefs] = await Promise.all([
@@ -59,7 +62,9 @@ export default function SettingsScreen({ navigation, onSessionReset }) {
     const cleanName = name || 'Friend';
     setNickname(cleanName);
     setSavedNickname(cleanName);
-    setGoals(savedGoals || []);
+    const nextGoals = savedGoals || [];
+    goalsRef.current = nextGoals;
+    setGoals(nextGoals);
     setUserId(id || '');
     setSessionMode(mode || 'offline');
     setPrefs(userPrefs);
@@ -79,12 +84,17 @@ export default function SettingsScreen({ navigation, onSessionReset }) {
     showAlert('Saved', `Your display name is now "${clean}".`);
   };
 
-  const toggleGoal = async (goalId) => {
-    const next = goals.includes(goalId)
-      ? goals.filter((g) => g !== goalId)
-      : [...goals, goalId];
-    setGoals(next);
-    await saveGoals(next);
+  const toggleGoal = (goalId) => {
+    setGoals((prev) => {
+      const next = prev.includes(goalId)
+        ? prev.filter((g) => g !== goalId)
+        : [...prev, goalId];
+      goalsRef.current = next;
+      goalsPersistRef.current = goalsPersistRef.current
+        .then(() => saveGoals(goalsRef.current))
+        .catch(() => {});
+      return next;
+    });
   };
 
   const updatePref = async (patch) => {
@@ -120,6 +130,7 @@ export default function SettingsScreen({ navigation, onSessionReset }) {
       showAlert('Connected', 'Synced anonymous session with ManoSetu server.');
     } catch {
       setSessionMode('offline');
+      await saveSessionMode('offline');
       showAlert(
         'Offline mode active',
         'ManoSetu server is not reachable right now. Your moods, journal, and preferences continue saving privately on this device.'

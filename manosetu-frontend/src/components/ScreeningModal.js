@@ -175,7 +175,7 @@ function createStyles(theme) {
       fontWeight: '700',
       letterSpacing: 1.1,
       textTransform: 'uppercase',
-      color: theme.brand.accent,
+      color: theme.brand.accentText,
       marginBottom: 8,
     },
     title: {

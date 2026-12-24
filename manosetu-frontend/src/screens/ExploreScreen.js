@@ -35,6 +35,7 @@ export default function ExploreScreen({ navigation }) {
       return {
         soft: theme.brand.accentSoft,
         accent: theme.brand.accent,
+        accentText: theme.brand.accentText,
         border: theme.isDark ? theme.colors.orange[700] : theme.colors.orange[200],
       };
     }
@@ -180,16 +181,18 @@ export default function ExploreScreen({ navigation }) {
                 activeOpacity={0.88}
               >
                 <View style={[styles.hBadge, { backgroundColor: tone.accent }]}>
-                  <Text style={styles.hBadgeText}>{t.category}</Text>
+                  <Text style={[styles.hBadgeText, tone.accentText ? { color: theme.text.primary } : null]}>
+                    {t.category}
+                  </Text>
                 </View>
-                <Text style={[styles.hTitle, { color: tone.accent }]}>{t.name}</Text>
+                <Text style={[styles.hTitle, { color: tone.accentText || tone.accent }]}>{t.name}</Text>
                 <Text style={styles.hBody} numberOfLines={3}>
                   {t.description}
                 </Text>
                 <Text style={styles.hMeta}>
                   {t.tag} · {t.minutes} min
                 </Text>
-                <Text style={[styles.hCta, { color: tone.accent }]}>Practice →</Text>
+                <Text style={[styles.hCta, { color: tone.accentText || tone.accent }]}>Practice →</Text>
               </TouchableOpacity>
             );
           })}
@@ -215,7 +218,7 @@ export default function ExploreScreen({ navigation }) {
                   {item.body}
                 </Text>
               </View>
-              <Ionicons name="chevron-forward" size={18} color={tone.accent} />
+              <Ionicons name="chevron-forward" size={18} color={tone.accentText || tone.accent} />
             </TouchableOpacity>
           );
         })}
@@ -233,11 +236,11 @@ export default function ExploreScreen({ navigation }) {
                 <Text style={styles.hMeta}>
                   {item.kind.toUpperCase()} · {item.minutes} MIN
                 </Text>
-                <Text style={[styles.hTitle, { color: tone.accent }]}>{item.title}</Text>
+                <Text style={[styles.hTitle, { color: tone.accentText || tone.accent }]}>{item.title}</Text>
                 <Text style={styles.hBody} numberOfLines={3}>
                   {item.body}
                 </Text>
-                <Text style={[styles.hCta, { color: tone.accent }]}>Open →</Text>
+                <Text style={[styles.hCta, { color: tone.accentText || tone.accent }]}>Open →</Text>
               </TouchableOpacity>
             );
           })}
@@ -265,7 +268,7 @@ export default function ExploreScreen({ navigation }) {
                   {item.body}
                 </Text>
               </View>
-              <Ionicons name="chevron-forward" size={18} color={tone.accent} />
+              <Ionicons name="chevron-forward" size={18} color={tone.accentText || tone.accent} />
             </TouchableOpacity>
           );
         })}
@@ -320,7 +323,7 @@ export default function ExploreScreen({ navigation }) {
                     navigation.navigate('Journal', { openComposer: true, prompt: promptText });
                   }}
                 >
-                  <Text style={styles.modalBtnText}>Write in Journal</Text>
+                  <Text style={[styles.modalBtnText, { color: theme.text.primary }]}>Write in Journal</Text>
                 </TouchableOpacity>
               ) : null}
               <TouchableOpacity style={styles.modalBtn} onPress={() => setDetail(null)}>
@@ -346,7 +349,7 @@ function createStyles(theme) {
       fontWeight: '700',
       letterSpacing: 1.1,
       textTransform: 'uppercase',
-      color: theme.brand.accent,
+      color: theme.brand.accentText,
       marginBottom: 8,
     },
     title: { fontSize: 32, fontWeight: '700', color: theme.text.primary, marginBottom: 8 },
@@ -398,7 +401,7 @@ function createStyles(theme) {
       fontSize: 11,
       fontWeight: '800',
       letterSpacing: 1,
-      color: theme.brand.accent,
+      color: theme.brand.accentText,
       textTransform: 'uppercase',
       marginBottom: 8,
     },
@@ -482,7 +485,7 @@ function createStyles(theme) {
     modalMeta: {
       fontSize: 12,
       fontWeight: '700',
-      color: theme.brand.accent,
+      color: theme.brand.accentText,
       textTransform: 'uppercase',
       letterSpacing: 0.8,
       marginBottom: 10,

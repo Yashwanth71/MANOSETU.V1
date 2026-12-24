@@ -19,6 +19,7 @@ import {
   getGoals,
   getTodayMoodEntry,
   getJournalEntries,
+  getPreferences,
 } from '../storage/secureStore';
 import { MOOD_OPTIONS, GOAL_LABELS, getMoodMeta } from '../data/moodOptions';
 import { apiClient } from '../services/apiClient';
@@ -30,6 +31,12 @@ function greetingForHour() {
   if (h < 12) return 'Good morning';
   if (h < 17) return 'Good afternoon';
   return 'Good evening';
+}
+
+function reminderSlotForHour(hour = new Date().getHours()) {
+  if (hour < 12) return 'Morning';
+  if (hour < 17) return 'Afternoon';
+  return 'Evening';
 }
 
 function formatTime(iso) {
@@ -61,6 +68,7 @@ export default function HomeScreen() {
         target: { type: 'stack', name: 'Journal' },
         tint: theme.brand.accentSoft,
         accent: theme.brand.accent,
+        accentText: theme.brand.accentText,
       },
       {
         id: 'community',
@@ -88,6 +96,7 @@ export default function HomeScreen() {
         target: { type: 'tab', name: 'Therapy' },
         tint: theme.brand.accentSoft,
         accent: theme.brand.accent,
+        accentText: theme.brand.accentText,
       },
     ],
     [theme]
@@ -108,16 +117,18 @@ export default function HomeScreen() {
   const [goals, setGoals] = useState([]);
   const [todayEntry, setTodayEntry] = useState(null);
   const [journalCount, setJournalCount] = useState(0);
+  const [prefs, setPrefs] = useState({ dailyReminder: true, reminderTime: 'Evening' });
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
-    const [id, isScreened, name, savedGoals, moodEntry, journalEntries] = await Promise.all([
+    const [id, isScreened, name, savedGoals, moodEntry, journalEntries, userPrefs] = await Promise.all([
       getUserId(),
       getScreeningStatus(),
       getNickname(),
       getGoals(),
       getTodayMoodEntry(),
       getJournalEntries(),
+      getPreferences(),
     ]);
 
     setUserId(id);
@@ -125,8 +136,11 @@ export default function HomeScreen() {
     setGoals(savedGoals || []);
     setTodayEntry(moodEntry);
     setJournalCount(journalEntries.length);
+    setPrefs(userPrefs);
 
-    if (isScreened !== 'true') {
+    if (isScreened === 'true') {
+      setShowScreening(false);
+    } else {
       setShowScreening(true);
     }
     setLoading(false);
@@ -144,6 +158,7 @@ export default function HomeScreen() {
 
   const handleScreeningComplete = async (answers) => {
     setShowScreening(false);
+    await saveScreeningStatus('true');
     try {
       await apiClient.post(
         '/screen/submit',
@@ -155,9 +170,7 @@ export default function HomeScreen() {
         { timeout: 3000, _silent: true }
       );
     } catch {
-      // Offline / local-first fallback — save screening locally without blocking UI
-    } finally {
-      await saveScreeningStatus('true');
+      // Offline / local-first fallback — screening already saved on device
     }
   };
 
@@ -270,13 +283,29 @@ export default function HomeScreen() {
                     })
                   }
                 >
-                  <Ionicons name="create-outline" size={16} color={theme.brand.accent} />
-                  <Text style={[styles.todayActionText, { color: theme.brand.accent }]}>
+                  <Ionicons name="create-outline" size={16} color={theme.brand.accentText} />
+                  <Text style={[styles.todayActionText, { color: theme.brand.accentText }]}>
                     Add journal note
                   </Text>
                 </TouchableOpacity>
               </View>
             </View>
+          ) : null}
+
+          {!todayEntry &&
+          prefs.dailyReminder &&
+          reminderSlotForHour() === (prefs.reminderTime || 'Evening') ? (
+            <TouchableOpacity
+              style={styles.nudgeCard}
+              onPress={() => navigation.navigate('MoodCheckIn')}
+              activeOpacity={0.88}
+            >
+              <Text style={styles.nudgeTitle}>A gentle check-in, if you like</Text>
+              <Text style={styles.nudgeBody}>
+                {prefs.reminderTime || 'Evening'} is a nice time to notice how you feel. No pressure
+                — whenever you are ready.
+              </Text>
+            </TouchableOpacity>
           ) : null}
 
           <View style={styles.moodRow}>
@@ -329,18 +358,20 @@ export default function HomeScreen() {
               <Ionicons
                 name={action.icon}
                 size={20}
-                color={action.accent}
+                color={action.accentText || action.accent}
                 style={styles.actionIcon}
               />
               <View style={styles.actionCopy}>
-                <Text style={[styles.actionTitle, { color: action.accent }]}>{action.title}</Text>
+                <Text style={[styles.actionTitle, { color: action.accentText || action.accent }]}>
+                  {action.title}
+                </Text>
                 <Text style={styles.actionSub}>
                   {action.id === 'journal' && journalCount > 0
                     ? `${journalCount} saved ${journalCount === 1 ? 'reflection' : 'reflections'}`
                     : action.subtitle}
                 </Text>
               </View>
-              <Ionicons name="chevron-forward" size={18} color={action.accent} />
+              <Ionicons name="chevron-forward" size={18} color={action.accentText || action.accent} />
             </TouchableOpacity>
           ))}
         </View>
@@ -506,7 +537,17 @@ function createStyles(theme) {
       borderWidth: 1,
       borderColor: theme.isDark ? theme.colors.orange[800] : theme.colors.orange[200],
     },
-    softPromptText: { color: theme.brand.accent, fontWeight: '600', fontSize: 14 },
+    softPromptText: { color: theme.brand.accentText, fontWeight: '600', fontSize: 14 },
+    nudgeCard: {
+      marginBottom: 12,
+      padding: 14,
+      backgroundColor: theme.brand.accentSoft,
+      borderRadius: theme.radius.md,
+      borderWidth: 1,
+      borderColor: theme.isDark ? theme.colors.orange[800] : theme.colors.orange[200],
+    },
+    nudgeTitle: { fontSize: 14, fontWeight: '700', color: theme.brand.accentText, marginBottom: 4 },
+    nudgeBody: { fontSize: 13, color: theme.text.secondary, lineHeight: 19 },
     actionCard: {
       flexDirection: 'row',
       alignItems: 'center',

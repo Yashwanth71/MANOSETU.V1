@@ -13,8 +13,14 @@ const NICKNAME_KEY = 'MANOSETU_NICKNAME';
 const THEME_KEY = 'MANOSETU_THEME_MODE';
 const ANALYTICS_KEY = 'MANOSETU_ANALYTICS';
 const PREFS_KEY = 'MANOSETU_PREFS';
+const DEVICE_ID_KEY = 'MANOSETU_DEVICE_ID';
 const JOURNAL_INDEX_KEY = 'MANOSETU_JOURNAL_INDEX';
 const JOURNAL_ITEM_PREFIX = 'MANOSETU_JOURNAL_ITEM_';
+
+/** Newest journal ids kept in the index; dropped item keys are deleted with the cap. */
+const JOURNAL_INDEX_CAP = 60;
+const MOOD_NOTE_MAX = 500;
+const MOOD_HISTORY_DAYS = 21;
 
 const ALL_STATIC_KEYS = [
   USER_ID_KEY,
@@ -28,6 +34,7 @@ const ALL_STATIC_KEYS = [
   THEME_KEY,
   ANALYTICS_KEY,
   PREFS_KEY,
+  DEVICE_ID_KEY,
   JOURNAL_INDEX_KEY,
 ];
 
@@ -40,6 +47,49 @@ export function getLocalIsoDate(date = new Date()) {
   const m = String(date.getMonth() + 1).padStart(2, '0');
   const d = String(date.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
+}
+
+function getUtcIsoDate(date = new Date()) {
+  return date.toISOString().slice(0, 10);
+}
+
+/**
+ * Map a stored mood entry onto the local calendar day.
+ * Legacy records used UTC YYYY-MM-DD from toISOString(); if the stored date
+ * matches the UTC day of the timestamp (or only the local day), treat it as local.
+ */
+export function normalizeMoodEntry(entry) {
+  if (!entry || typeof entry !== 'object') return entry;
+  const tsRaw = entry.timestamp || entry.createdAt;
+  if (tsRaw) {
+    const ts = new Date(tsRaw);
+    if (!Number.isNaN(ts.getTime())) {
+      const local = getLocalIsoDate(ts);
+      const utc = getUtcIsoDate(ts);
+      if (!entry.date || entry.date === local) {
+        return { ...entry, date: entry.date || local };
+      }
+      if (entry.date === utc) {
+        return { ...entry, date: local };
+      }
+    }
+  }
+  return entry;
+}
+
+function moodMatchesLocalDay(entry, localDay) {
+  const normalized = normalizeMoodEntry(entry);
+  if (normalized?.date === localDay) return true;
+  if (!entry?.timestamp) {
+    const now = new Date();
+    if (
+      localDay === getLocalIsoDate(now) &&
+      (entry.date === localDay || entry.date === getUtcIsoDate(now))
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 async function setItem(key, value) {
@@ -95,6 +145,12 @@ export const saveUserId = async (userId) => {
 
 export const getUserId = async () => getItem(USER_ID_KEY);
 
+export const saveDeviceId = async (deviceId) => {
+  await setItem(DEVICE_ID_KEY, String(deviceId));
+};
+
+export const getDeviceId = async () => getItem(DEVICE_ID_KEY);
+
 export const deleteUserId = async () => {
   await deleteItem(USER_ID_KEY);
 };
@@ -149,9 +205,9 @@ export const saveMoodCheckIn = async ({
     id: `mood_${now.getTime()}`,
     mood,
     intensity,
-    emotions: Array.isArray(emotions) ? emotions.slice(0, 6) : [],
-    factors: Array.isArray(factors) ? factors.slice(0, 6) : [],
-    note: String(note || '').trim().slice(0, 280),
+    emotions: Array.isArray(emotions) ? emotions.filter(Boolean) : [],
+    factors: Array.isArray(factors) ? factors.filter(Boolean) : [],
+    note: String(note || '').trim().slice(0, MOOD_NOTE_MAX),
     date,
     timestamp: now.toISOString(),
   };
@@ -159,8 +215,9 @@ export const saveMoodCheckIn = async ({
   await setItem(MOOD_KEY, JSON.stringify(entry));
 
   const history = await getMoodHistory();
-  // Compact previous entries for SecureStore size safety while keeping rich metadata for latest 14 days
-  const next = [...history, entry].slice(-21);
+  // One record per local calendar day so streak/chart lookups stay stable.
+  const withoutDay = history.filter((item) => item.date !== date);
+  const next = [...withoutDay, entry].slice(-MOOD_HISTORY_DAYS);
   await setItem(MOOD_HISTORY_KEY, JSON.stringify(next));
   await bumpAnalytics('checkIns', 1);
   return entry;
@@ -174,7 +231,8 @@ export const getTodayMoodEntry = async () => {
   try {
     const parsed = JSON.parse(raw);
     const today = getLocalIsoDate();
-    return parsed?.date === today ? parsed : null;
+    if (!moodMatchesLocalDay(parsed, today)) return null;
+    return { ...normalizeMoodEntry(parsed), date: today };
   } catch {
     return null;
   }
@@ -190,7 +248,8 @@ export const getMoodHistory = async () => {
   if (!raw) return [];
   try {
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.map((entry) => normalizeMoodEntry(entry));
   } catch {
     return [];
   }
@@ -253,7 +312,10 @@ export const saveJournalEntry = async ({
 
   await setItem(`${JOURNAL_ITEM_PREFIX}${id}`, JSON.stringify(entry));
   const ids = await getJournalIndex();
-  const nextIds = [id, ...ids.filter((existing) => existing !== id)].slice(0, 60);
+  const combined = [id, ...ids.filter((existing) => existing !== id)];
+  const nextIds = combined.slice(0, JOURNAL_INDEX_CAP);
+  const droppedIds = combined.slice(JOURNAL_INDEX_CAP);
+  await Promise.all(droppedIds.map((dropId) => deleteItem(`${JOURNAL_ITEM_PREFIX}${dropId}`)));
   await setItem(JOURNAL_INDEX_KEY, JSON.stringify(nextIds));
   await bumpAnalytics('journalEntries', 1);
   return entry;
@@ -358,11 +420,28 @@ export const bumpAnalytics = async (field, by = 1) => {
   return next;
 };
 
+function collectLeftoverJournalKeys() {
+  const keys = new Set();
+  for (const key of memoryStore.keys()) {
+    if (String(key).startsWith(JOURNAL_ITEM_PREFIX)) keys.add(key);
+  }
+  if (Platform.OS === 'web' && typeof localStorage !== 'undefined') {
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith(JOURNAL_ITEM_PREFIX)) keys.add(key);
+    }
+  }
+  return keys;
+}
+
 /** Clear all local ManoSetu data, including every journal entry. */
 export const clearAllUserData = async ({ keepTheme = false } = {}) => {
   const theme = keepTheme ? await getThemeMode() : null;
   const journalIds = await getJournalIndex();
-  const journalKeys = journalIds.map((id) => `${JOURNAL_ITEM_PREFIX}${id}`);
+  const journalKeys = new Set(journalIds.map((id) => `${JOURNAL_ITEM_PREFIX}${id}`));
+  for (const leftover of collectLeftoverJournalKeys()) {
+    journalKeys.add(leftover);
+  }
   await Promise.all([...ALL_STATIC_KEYS, ...journalKeys].map((key) => deleteItem(key)));
   if (keepTheme && theme) {
     await saveThemeMode(theme);
