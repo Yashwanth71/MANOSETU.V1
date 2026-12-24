@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -25,6 +25,7 @@ import {
   getPreferences,
   savePreferences,
   saveScreeningStatus,
+  saveSessionMode,
   clearSessionKeepProfilePrefs,
   clearAllUserData,
   saveThemeMode,
@@ -47,8 +48,28 @@ export default function SettingsScreen({ navigation, onSessionReset }) {
     autoSaveMoodNoteToJournal: true,
   });
   const [syncing, setSyncing] = useState(false);
+  const [goalsLoaded, setGoalsLoaded] = useState(false);
+  const goalsRef = useRef([]);
+  const goalsLoadedRef = useRef(false);
+  const goalsPersistRef = useRef(Promise.resolve());
+  const goalsPersistPendingRef = useRef(0);
+  const goalsLocalGenRef = useRef(0);
+
+  const persistGoals = useCallback((nextGoals) => {
+    if (!goalsLoadedRef.current) return;
+    const snapshot = Array.isArray(nextGoals) ? [...nextGoals] : [];
+    goalsPersistPendingRef.current += 1;
+    goalsPersistRef.current = goalsPersistRef.current
+      .then(() => saveGoals(snapshot))
+      .catch(() => {})
+      .finally(() => {
+        goalsPersistPendingRef.current = Math.max(0, goalsPersistPendingRef.current - 1);
+      });
+  }, []);
 
   const load = useCallback(async () => {
+    const goalsGenAtStart = goalsLocalGenRef.current;
+    const persistPendingAtStart = goalsPersistPendingRef.current;
     const [name, savedGoals, id, mode, userPrefs] = await Promise.all([
       getNickname(),
       getGoals(),
@@ -59,7 +80,21 @@ export default function SettingsScreen({ navigation, onSessionReset }) {
     const cleanName = name || 'Friend';
     setNickname(cleanName);
     setSavedNickname(cleanName);
-    setGoals(savedGoals || []);
+    const goalsChangedDuringLoad = goalsLocalGenRef.current !== goalsGenAtStart;
+    const persistInFlight =
+      persistPendingAtStart > 0 || goalsPersistPendingRef.current > 0;
+    const firstGoalsLoad = !goalsLoadedRef.current;
+    // First load always applies storage: a tap cannot have produced a valid local edit yet.
+    // After that, keep the in-memory toggle list while a write is queued or a later toggle landed.
+    if (firstGoalsLoad || (!goalsChangedDuringLoad && !persistInFlight)) {
+      const nextGoals = savedGoals || [];
+      goalsRef.current = nextGoals;
+      setGoals(nextGoals);
+    }
+    if (firstGoalsLoad) {
+      goalsLoadedRef.current = true;
+      setGoalsLoaded(true);
+    }
     setUserId(id || '');
     setSessionMode(mode || 'offline');
     setPrefs(userPrefs);
@@ -79,12 +114,16 @@ export default function SettingsScreen({ navigation, onSessionReset }) {
     showAlert('Saved', `Your display name is now "${clean}".`);
   };
 
-  const toggleGoal = async (goalId) => {
-    const next = goals.includes(goalId)
-      ? goals.filter((g) => g !== goalId)
-      : [...goals, goalId];
+  const toggleGoal = (goalId) => {
+    if (!goalsLoadedRef.current) return;
+    const prev = goalsRef.current || [];
+    const next = prev.includes(goalId)
+      ? prev.filter((g) => g !== goalId)
+      : [...prev, goalId];
+    goalsRef.current = next;
+    goalsLocalGenRef.current += 1;
     setGoals(next);
-    await saveGoals(next);
+    persistGoals(next);
   };
 
   const updatePref = async (patch) => {
@@ -120,6 +159,7 @@ export default function SettingsScreen({ navigation, onSessionReset }) {
       showAlert('Connected', 'Synced anonymous session with ManoSetu server.');
     } catch {
       setSessionMode('offline');
+      await saveSessionMode('offline');
       showAlert(
         'Offline mode active',
         'ManoSetu server is not reachable right now. Your moods, journal, and preferences continue saving privately on this device.'
@@ -211,7 +251,12 @@ export default function SettingsScreen({ navigation, onSessionReset }) {
               return (
                 <TouchableOpacity
                   key={g.id}
-                  style={[styles.goalChip, active && styles.goalChipActive]}
+                  style={[
+                    styles.goalChip,
+                    active && styles.goalChipActive,
+                    !goalsLoaded && styles.goalChipDisabled,
+                  ]}
+                  disabled={!goalsLoaded}
                   onPress={() => toggleGoal(g.id)}
                 >
                   <Text style={[styles.goalChipText, active && styles.goalChipTextActive]}>
@@ -459,6 +504,7 @@ function createStyles(theme) {
       backgroundColor: theme.brand.wellnessSoft,
       borderColor: theme.brand.wellness,
     },
+    goalChipDisabled: { opacity: 0.55 },
     goalChipText: { fontSize: 13, fontWeight: '600', color: theme.text.secondary },
     goalChipTextActive: { color: theme.brand.wellness },
     row: {

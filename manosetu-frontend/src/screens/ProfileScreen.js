@@ -164,7 +164,7 @@ export default function ProfileScreen({ navigation }) {
             <Text style={styles.statLabel}>Check-ins</Text>
           </View>
           <View style={[styles.statCard, { borderColor: theme.colors.orange[isDark ? 700 : 200] }]}>
-            <Text style={[styles.statValue, { color: theme.brand.accent }]}>{avgMoodLabel}</Text>
+            <Text style={[styles.statValue, { color: theme.brand.accentText }]}>{avgMoodLabel}</Text>
             <Text style={styles.statLabel}>7-day mood</Text>
           </View>
           <View style={[styles.statCard, { borderColor: theme.colors.green[isDark ? 700 : 200] }]}>
@@ -219,8 +219,8 @@ export default function ProfileScreen({ navigation }) {
             onPress={() => navigation.navigate('Journal')}
             activeOpacity={0.85}
           >
-            <Ionicons name="book-outline" size={20} color={theme.brand.accent} />
-            <Text style={[styles.quickTitle, { color: theme.brand.accent }]}>Journal</Text>
+            <Ionicons name="book-outline" size={20} color={theme.brand.accentText} />
+            <Text style={[styles.quickTitle, { color: theme.brand.accentText }]}>Journal</Text>
             <Text style={styles.quickSub}>
               {journalEntries.length
                 ? `${journalEntries.length} saved notes`

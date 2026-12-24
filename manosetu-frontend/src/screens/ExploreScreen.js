@@ -206,7 +206,7 @@ export default function ExploreScreen({ navigation, route }) {
         {reads.map((item) => (
           <TouchableOpacity key={item.id} style={styles.listRow} onPress={() => setDetail(item)}>
             <View style={[styles.listOrb, { backgroundColor: theme.brand.accentSoft }]}>
-              <Ionicons name="book-outline" size={16} color={theme.brand.accent} />
+              <Ionicons name="book-outline" size={16} color={theme.brand.accentText} />
             </View>
             <View style={styles.listCopy}>
               <Text style={styles.listTitle}>{item.title}</Text>
@@ -266,7 +266,7 @@ function createStyles(theme) {
       fontSize: 12,
       letterSpacing: 1,
       textTransform: 'uppercase',
-      color: theme.brand.accent,
+      color: theme.brand.accentText,
       marginBottom: 8,
     },
     title: {

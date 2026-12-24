@@ -31,7 +31,7 @@ export default function OnboardingScreen({ onComplete }) {
       { id: 'stress', label: 'Ease stress', color: theme.brand.primary, soft: theme.brand.primarySoft },
       { id: 'anxiety', label: 'Calm anxiety', color: theme.brand.wellness, soft: theme.brand.wellnessSoft },
       { id: 'sleep', label: 'Sleep better', color: theme.brand.therapy, soft: theme.isDark ? '#2A1848' : '#F0E8FF' },
-      { id: 'mood', label: 'Lift my mood', color: theme.brand.accent, soft: theme.brand.accentSoft },
+      { id: 'mood', label: 'Lift my mood', color: theme.brand.accentText, soft: theme.brand.accentSoft },
       { id: 'focus', label: 'Stay focused', color: theme.brand.peer, soft: theme.isDark ? '#0A3A55' : '#E5F6FF' },
       { id: 'talk', label: 'Talk it out', color: theme.brand.companion, soft: theme.brand.companionSoft },
     ],
@@ -249,7 +249,7 @@ function createStyles(theme) {
       fontSize: 12,
       letterSpacing: 1.2,
       textTransform: 'uppercase',
-      color: theme.brand.accent,
+      color: theme.brand.accentText,
       marginBottom: 10,
     },
     headline: {

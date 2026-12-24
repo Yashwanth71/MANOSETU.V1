@@ -112,7 +112,7 @@ function createStyles(theme) {
       fontSize: 12,
       letterSpacing: 1.1,
       textTransform: 'uppercase',
-      color: theme.brand.accent,
+      color: theme.brand.accentText,
       marginBottom: 8,
     },
     title: {

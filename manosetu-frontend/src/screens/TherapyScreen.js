@@ -369,7 +369,7 @@ function createStyles(theme) {
     fee: {
       fontFamily: fontFamily.medium,
       fontSize: 12,
-      color: theme.brand.accent,
+      color: theme.brand.accentText,
       marginTop: 2,
     },
     button: {

@@ -175,6 +175,7 @@ export default function JournalScreen({ navigation, route }) {
       return {
         soft: theme.brand.accentSoft,
         accent: theme.brand.accent,
+        accentText: theme.brand.accentText,
         border: theme.isDark ? theme.colors.orange[700] : theme.colors.orange[200],
       };
     }
@@ -288,11 +289,11 @@ export default function JournalScreen({ navigation, route }) {
                     }
                     activeOpacity={0.88}
                   >
-                    <Text style={[styles.promptTitle, { color: tone.accent }]}>{p.title}</Text>
+                    <Text style={[styles.promptTitle, { color: tone.accentText || tone.accent }]}>{p.title}</Text>
                     <Text style={styles.promptBody} numberOfLines={3}>
                       {p.prompt}
                     </Text>
-                    <Text style={[styles.promptCta, { color: tone.accent }]}>Write →</Text>
+                    <Text style={[styles.promptCta, { color: tone.accentText || tone.accent }]}>Write →</Text>
                   </TouchableOpacity>
                 );
               })}
@@ -449,7 +450,7 @@ export default function JournalScreen({ navigation, route }) {
             <ScrollView contentContainerStyle={styles.modalBody} showsVerticalScrollIndicator={false}>
               {activePrompt ? (
                 <View style={styles.promptBanner}>
-                  <Ionicons name="sparkles-outline" size={16} color={theme.brand.accent} />
+                  <Ionicons name="sparkles-outline" size={16} color={theme.brand.accentText} />
                   <Text style={styles.promptBannerText}>{activePrompt}</Text>
                 </View>
               ) : null}
@@ -575,7 +576,7 @@ function createStyles(theme) {
       fontSize: 12,
       letterSpacing: 1.1,
       textTransform: 'uppercase',
-      color: theme.brand.accent,
+      color: theme.brand.accentText,
       marginBottom: 6,
     },
     title: {

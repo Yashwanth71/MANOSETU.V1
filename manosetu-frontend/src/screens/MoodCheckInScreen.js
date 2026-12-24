@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -39,6 +39,7 @@ export default function MoodCheckInScreen({ navigation, route }) {
   const [note, setNote] = useState('');
   const [saveToJournal, setSaveToJournal] = useState(true);
   const [saving, setSaving] = useState(false);
+  const savingLockRef = useRef(false);
   const [completedEntry, setCompletedEntry] = useState(null);
 
   useEffect(() => {
@@ -57,7 +58,8 @@ export default function MoodCheckInScreen({ navigation, route }) {
   };
 
   const handleSave = async ({ quick = false } = {}) => {
-    if (!selectedMood || saving) return;
+    if (!selectedMood || saving || savingLockRef.current) return;
+    savingLockRef.current = true;
     setSaving(true);
     try {
       const entry = await saveMoodCheckIn({
@@ -79,6 +81,8 @@ export default function MoodCheckInScreen({ navigation, route }) {
         });
       }
       setCompletedEntry(entry);
+    } catch {
+      savingLockRef.current = false;
     } finally {
       setSaving(false);
     }
@@ -192,9 +196,9 @@ export default function MoodCheckInScreen({ navigation, route }) {
                 })
               }
             >
-              <Ionicons name="book-outline" size={22} color={theme.brand.accent} />
+              <Ionicons name="book-outline" size={22} color={theme.brand.accentText} />
               <View style={styles.nextCopy}>
-                <Text style={[styles.nextTitle, { color: theme.brand.accent }]}>
+                <Text style={[styles.nextTitle, { color: theme.brand.accentText }]}>
                   Open your Journal
                 </Text>
                 <Text style={styles.nextSub}>
@@ -203,7 +207,7 @@ export default function MoodCheckInScreen({ navigation, route }) {
                     : 'Capture a fuller thought while it is fresh'}
                 </Text>
               </View>
-              <Ionicons name="chevron-forward" size={18} color={theme.brand.accent} />
+              <Ionicons name="chevron-forward" size={18} color={theme.brand.accentText} />
             </TouchableOpacity>
 
             {!isHeavy ? (
@@ -543,7 +547,7 @@ function createStyles(theme) {
       fontWeight: '700',
       letterSpacing: 1.1,
       textTransform: 'uppercase',
-      color: theme.brand.accent,
+      color: theme.brand.accentText,
       marginBottom: 6,
     },
     title: {

@@ -136,6 +136,8 @@ export function createTheme(mode = 'light') {
       primary: isDark ? colors.blue[400] : colors.voltage.primary,
       primarySoft: isDark ? colors.blue[900] : colors.blue[50],
       accent: isDark ? colors.orange[400] : colors.orb.saffron,
+      // Darker saffron for labels on cream/white; keep `accent` for fills and orbs.
+      accentText: isDark ? colors.orange[400] : '#8A5A00',
       accentSoft: isDark ? colors.orange[900] : colors.orange[50],
       wellness: isDark ? colors.green[400] : colors.orb.grass,
       wellnessSoft: isDark ? colors.green[900] : colors.green[50],

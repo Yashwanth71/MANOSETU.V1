@@ -20,6 +20,7 @@ import {
   getGoals,
   getTodayMoodEntry,
   getJournalEntries,
+  getPreferences,
 } from '../storage/secureStore';
 import { MOOD_OPTIONS, GOAL_LABELS, getMoodMeta } from '../data/moodOptions';
 import { BREATHING_TECHNIQUES } from '../data/exploreCatalog';
@@ -35,6 +36,12 @@ function greetingForHour() {
   if (h < 12) return 'Good morning';
   if (h < 17) return 'Good afternoon';
   return 'Good evening';
+}
+
+function reminderSlotForHour(hour = new Date().getHours()) {
+  if (hour < 12) return 'Morning';
+  if (hour < 17) return 'Afternoon';
+  return 'Evening';
 }
 
 function formatTime(iso) {
@@ -74,6 +81,7 @@ export default function HomeScreen() {
   const [goals, setGoals] = useState([]);
   const [todayEntry, setTodayEntry] = useState(null);
   const [journalCount, setJournalCount] = useState(0);
+  const [prefs, setPrefs] = useState({ dailyReminder: true, reminderTime: 'Evening' });
   const [refreshing, setRefreshing] = useState(false);
 
   const featured = useMemo(() => pickFeaturedPractice(goals), [goals]);
@@ -94,7 +102,7 @@ export default function HomeScreen() {
         title: 'Open Journal',
         meta: journalCount ? `${journalCount} reflection${journalCount === 1 ? '' : 's'}` : 'Private notes',
         icon: 'book-outline',
-        accent: theme.brand.accent,
+        accent: theme.brand.accentText,
         soft: theme.brand.accentSoft,
         onPress: () => navigation.navigate('Journal'),
       },
@@ -112,13 +120,14 @@ export default function HomeScreen() {
   );
 
   const load = useCallback(async () => {
-    const [id, isScreened, name, savedGoals, moodEntry, journalEntries] = await Promise.all([
+    const [id, isScreened, name, savedGoals, moodEntry, journalEntries, userPrefs] = await Promise.all([
       getUserId(),
       getScreeningStatus(),
       getNickname(),
       getGoals(),
       getTodayMoodEntry(),
       getJournalEntries(),
+      getPreferences(),
     ]);
 
     setUserId(id);
@@ -126,8 +135,11 @@ export default function HomeScreen() {
     setGoals(savedGoals || []);
     setTodayEntry(moodEntry);
     setJournalCount(journalEntries.length);
+    setPrefs(userPrefs);
 
-    if (isScreened !== 'true') {
+    if (isScreened === 'true') {
+      setShowScreening(false);
+    } else {
       setShowScreening(true);
     }
     setLoading(false);
@@ -261,6 +273,22 @@ export default function HomeScreen() {
                 </Text>
               ) : null}
             </SurfaceCard>
+          ) : null}
+
+          {!todayEntry &&
+          prefs.dailyReminder &&
+          reminderSlotForHour() === (prefs.reminderTime || 'Evening') ? (
+            <TouchableOpacity
+              style={styles.nudgeCard}
+              onPress={() => navigation.navigate('MoodCheckIn')}
+              activeOpacity={0.88}
+            >
+              <Text style={styles.nudgeTitle}>A gentle check-in, if you like</Text>
+              <Text style={styles.nudgeBody}>
+                {prefs.reminderTime || 'Evening'} is a nice time to notice how you feel. No pressure
+                — whenever you are ready.
+              </Text>
+            </TouchableOpacity>
           ) : null}
 
           {(todayEntry?.mood === 'rough' || todayEntry?.mood === 'low') && (
@@ -488,6 +516,26 @@ function createStyles(theme) {
       fontFamily: fontFamily.bold,
       color: theme.brand.companion,
       fontSize: 14,
+    },
+    nudgeCard: {
+      marginTop: 12,
+      padding: 14,
+      backgroundColor: theme.brand.accentSoft,
+      borderRadius: theme.radius.md,
+      borderWidth: 1,
+      borderColor: theme.border.subtle,
+    },
+    nudgeTitle: {
+      fontFamily: fontFamily.bold,
+      fontSize: 14,
+      color: theme.brand.accentText,
+      marginBottom: 4,
+    },
+    nudgeBody: {
+      fontFamily: fontFamily.regular,
+      fontSize: 13,
+      color: theme.text.secondary,
+      lineHeight: 19,
     },
     featured: {
       backgroundColor: theme.brand.accent,

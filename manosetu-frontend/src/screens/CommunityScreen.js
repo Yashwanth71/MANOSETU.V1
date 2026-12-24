@@ -66,6 +66,7 @@ export default function CommunityScreen() {
       orange: {
         soft: theme.brand.accentSoft,
         accent: theme.brand.accent,
+        accentText: theme.brand.accentText,
         border: theme.border.subtle,
       },
       green: {
@@ -111,7 +112,7 @@ export default function CommunityScreen() {
               activeOpacity={0.88}
             >
               <View style={styles.cardTop}>
-                <Text style={[styles.cardTitle, { color: tone.accent }]}>{item.name}</Text>
+                <Text style={[styles.cardTitle, { color: tone.accentText || tone.accent }]}>{item.name}</Text>
                 {item.moderated ? (
                   <View style={styles.modBadge}>
                     <Text style={styles.modText}>Moderated</Text>
@@ -121,7 +122,7 @@ export default function CommunityScreen() {
               <Text style={styles.cardDesc}>{item.description}</Text>
               <View style={styles.cardFooter}>
                 <Text style={styles.members}>{item.members}+ members</Text>
-                <Text style={[styles.joinCta, { color: tone.accent }]}>
+                <Text style={[styles.joinCta, { color: tone.accentText || tone.accent }]}>
                   {isJoined ? 'Open room →' : 'Join →'}
                 </Text>
               </View>
