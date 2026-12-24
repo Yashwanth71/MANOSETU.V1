@@ -64,6 +64,8 @@ export default function BreathingSession({
   const scaleAnim = useRef(new Animated.Value(REST_SCALE)).current;
   const labelOpacity = useRef(new Animated.Value(1)).current;
   const lastLabel = useRef('');
+  const reducedRef = useRef(reduced);
+  reducedRef.current = reduced;
 
   const duration = Math.max(1, minutes) * 60 * 1000;
   const phases = technique?.phases || DEFAULT_PHASES;
@@ -87,11 +89,15 @@ export default function BreathingSession({
     finished.current = false;
     last.current = null;
     scaleAnim.stopAnimation();
-    scaleAnim.setValue(REST_SCALE);
+    // Read the latest reduced-motion flag so a rhythm or duration change
+    // does not leave the sphere at the resting scale.
+    scaleAnim.setValue(reducedRef.current ? 1 : REST_SCALE);
   }, [technique?.id, minutes, scaleAnim, phases]);
 
   useEffect(() => {
-    if (reduced) scaleAnim.setValue(1);
+    if (!reduced) return;
+    scaleAnim.stopAnimation();
+    scaleAnim.setValue(1);
   }, [reduced, scaleAnim]);
 
   useEffect(() => {

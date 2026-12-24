@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -44,14 +44,23 @@ export default function ExploreScreen({ navigation, route }) {
   const sheetY = useRef(new Animated.Value(28)).current;
   const closing = useRef(false);
 
+  const hideSheet = () => {
+    backdropOpacity.setValue(0);
+    sheetY.setValue(28);
+  };
+
   const openDetail = (item) => {
     closing.current = false;
+    // Park the sheet before the modal paints, including after a close that
+    // skipped the exit animation.
+    if (!reduced) hideSheet();
     setDetail(item);
   };
 
   const closeDetail = () => {
     if (!detail || closing.current) return;
     if (reduced) {
+      hideSheet();
       setDetail(null);
       return;
     }
@@ -70,20 +79,22 @@ export default function ExploreScreen({ navigation, route }) {
         useNativeDriver: USE_NATIVE_DRIVER,
       }),
     ]).start(({ finished }) => {
-      if (finished) setDetail(null);
+      if (finished) {
+        hideSheet();
+        setDetail(null);
+      }
       closing.current = false;
     });
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!detail) return undefined;
     if (reduced) {
       backdropOpacity.setValue(1);
       sheetY.setValue(0);
       return undefined;
     }
-    backdropOpacity.setValue(0);
-    sheetY.setValue(28);
+    hideSheet();
     const anim = Animated.parallel([
       Animated.timing(backdropOpacity, {
         toValue: 1,
@@ -303,6 +314,7 @@ export default function ExploreScreen({ navigation, route }) {
                   label="Write in Journal"
                   onPress={() => {
                     const promptText = detail.body || detail.title;
+                    hideSheet();
                     setDetail(null);
                     navigation.navigate('Journal', { openComposer: true, prompt: promptText });
                   }}

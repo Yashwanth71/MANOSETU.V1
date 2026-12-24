@@ -402,7 +402,7 @@ export default function ChatScreen() {
 
   const sendText = async (raw, opts = {}) => {
     const text = (raw ?? draft).trim();
-    if (!text || sending) return;
+    if (!path || !text || sending) return;
 
     const nextTopic = opts.topic || inferTopicFromText(text) || topic;
     if (nextTopic) setTopic(nextTopic);
@@ -521,6 +521,9 @@ export default function ChatScreen() {
       <View style={styles.stage}>
         <Animated.View
           pointerEvents={started ? 'none' : 'auto'}
+          accessibilityElementsHidden={started}
+          importantForAccessibility={started ? 'no-hide-descendants' : 'auto'}
+          aria-hidden={started}
           style={[styles.layer, { opacity: pathOpacity }]}
         >
           <View style={styles.pathBody}>
@@ -557,6 +560,9 @@ export default function ChatScreen() {
 
         <Animated.View
           pointerEvents={started ? 'auto' : 'none'}
+          accessibilityElementsHidden={!started}
+          importantForAccessibility={started ? 'auto' : 'no-hide-descendants'}
+          aria-hidden={!started}
           style={[styles.layer, { opacity: chatOpacity }]}
         >
           <KeyboardAvoidingView
@@ -625,7 +631,7 @@ export default function ChatScreen() {
                 onChangeText={setDraft}
                 onSubmitEditing={() => sendText()}
                 returnKeyType="send"
-                editable={!sending}
+                editable={started && !sending}
               />
               <Animated.View style={{ transform: [{ scale: sendScale }], opacity: canSend ? 1 : 0.4 }}>
                 <TouchableOpacity
