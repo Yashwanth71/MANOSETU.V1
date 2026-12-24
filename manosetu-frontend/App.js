@@ -26,11 +26,11 @@ import ProfileStack from './src/navigation/ProfileStack';
 import ManasStack from './src/navigation/ManasStack';
 import CommunityScreen from './src/screens/CommunityScreen';
 import TherapyScreen from './src/screens/TherapyScreen';
+import HomeTabIcon from './src/components/ui/HomeTabIcon';
 
 const Tab = createBottomTabNavigator();
 
 const TAB_ICONS = {
-  Home: { focused: 'home', idle: 'home-outline' },
   Manas: { focused: 'chatbubbles', idle: 'chatbubbles-outline' },
   Community: { focused: 'people', idle: 'people-outline' },
   Therapy: { focused: 'heart', idle: 'heart-outline' },
@@ -191,8 +191,8 @@ function AppShell() {
             justifyContent: 'center',
           },
           tabBarIconStyle: {
-            width: 28,
-            height: 24,
+            width: 44,
+            height: 28,
           },
           tabBarLabelStyle: {
             fontFamily: fontFamily.medium,
@@ -201,6 +201,9 @@ function AppShell() {
             marginTop: 2,
           },
           tabBarIcon: ({ focused, color }) => {
+            if (route.name === 'Home') {
+              return <HomeTabIcon focused={focused} />;
+            }
             const icons = TAB_ICONS[route.name] || { focused: 'ellipse', idle: 'ellipse-outline' };
             return (
               <Ionicons
