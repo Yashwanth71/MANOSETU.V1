@@ -50,8 +50,23 @@ export default function SettingsScreen({ navigation, onSessionReset }) {
   const [syncing, setSyncing] = useState(false);
   const goalsRef = useRef([]);
   const goalsPersistRef = useRef(Promise.resolve());
+  const goalsPersistPendingRef = useRef(0);
+  const goalsLocalGenRef = useRef(0);
+
+  const persistGoals = useCallback((nextGoals) => {
+    const snapshot = Array.isArray(nextGoals) ? [...nextGoals] : [];
+    goalsPersistPendingRef.current += 1;
+    goalsPersistRef.current = goalsPersistRef.current
+      .then(() => saveGoals(snapshot))
+      .catch(() => {})
+      .finally(() => {
+        goalsPersistPendingRef.current = Math.max(0, goalsPersistPendingRef.current - 1);
+      });
+  }, []);
 
   const load = useCallback(async () => {
+    const goalsGenAtStart = goalsLocalGenRef.current;
+    const persistPendingAtStart = goalsPersistPendingRef.current;
     const [name, savedGoals, id, mode, userPrefs] = await Promise.all([
       getNickname(),
       getGoals(),
@@ -62,9 +77,15 @@ export default function SettingsScreen({ navigation, onSessionReset }) {
     const cleanName = name || 'Friend';
     setNickname(cleanName);
     setSavedNickname(cleanName);
-    const nextGoals = savedGoals || [];
-    goalsRef.current = nextGoals;
-    setGoals(nextGoals);
+    const goalsChangedDuringLoad = goalsLocalGenRef.current !== goalsGenAtStart;
+    const persistInFlight =
+      persistPendingAtStart > 0 || goalsPersistPendingRef.current > 0;
+    // Keep the in-memory toggle list while a write is queued or a later toggle landed.
+    if (!goalsChangedDuringLoad && !persistInFlight) {
+      const nextGoals = savedGoals || [];
+      goalsRef.current = nextGoals;
+      setGoals(nextGoals);
+    }
     setUserId(id || '');
     setSessionMode(mode || 'offline');
     setPrefs(userPrefs);
@@ -85,16 +106,14 @@ export default function SettingsScreen({ navigation, onSessionReset }) {
   };
 
   const toggleGoal = (goalId) => {
-    setGoals((prev) => {
-      const next = prev.includes(goalId)
-        ? prev.filter((g) => g !== goalId)
-        : [...prev, goalId];
-      goalsRef.current = next;
-      goalsPersistRef.current = goalsPersistRef.current
-        .then(() => saveGoals(goalsRef.current))
-        .catch(() => {});
-      return next;
-    });
+    const prev = goalsRef.current || [];
+    const next = prev.includes(goalId)
+      ? prev.filter((g) => g !== goalId)
+      : [...prev, goalId];
+    goalsRef.current = next;
+    goalsLocalGenRef.current += 1;
+    setGoals(next);
+    persistGoals(next);
   };
 
   const updatePref = async (patch) => {
