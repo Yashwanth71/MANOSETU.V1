@@ -87,19 +87,39 @@ function makeMsg(text, sender, extra = {}) {
   return { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, text, sender, ...extra };
 }
 
+function hasTopicWord(text, words) {
+  return words.some((word) => new RegExp(`\\b${word}\\b`, 'i').test(text));
+}
+
 function inferTopicFromText(userText) {
   const lower = String(userText || '').toLowerCase();
-  if (lower.includes('sleep')) return 'sleep';
-  if (lower.includes('exam') || lower.includes('study') || lower.includes('academic')) return 'academic';
+  // Whole words only — "nobody" / "example" / "friendly" must not flip the lane.
+  if (hasTopicWord(lower, ['sleep', 'sleeping', 'asleep', 'insomnia'])) return 'sleep';
   if (
-    lower.includes('lonely') ||
-    lower.includes('friend') ||
-    lower.includes('social') ||
-    lower.includes('relationship')
+    hasTopicWord(lower, [
+      'exam',
+      'exams',
+      'study',
+      'studying',
+      'studies',
+      'academic',
+    ])
+  ) {
+    return 'academic';
+  }
+  if (
+    hasTopicWord(lower, [
+      'lonely',
+      'friend',
+      'friends',
+      'social',
+      'relationship',
+      'relationships',
+    ])
   ) {
     return 'social';
   }
-  if (lower.includes('wellness') || lower.includes('body')) return 'wellness';
+  if (hasTopicWord(lower, ['wellness', 'body'])) return 'wellness';
   return null;
 }
 
