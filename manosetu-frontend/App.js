@@ -27,6 +27,7 @@ import ManasStack from './src/navigation/ManasStack';
 import CommunityScreen from './src/screens/CommunityScreen';
 import TherapyScreen from './src/screens/TherapyScreen';
 import HomeTabIcon from './src/components/ui/HomeTabIcon';
+import { iosLiquidGlassTabBar } from './src/components/ui/LiquidGlassTabBar';
 
 const Tab = createBottomTabNavigator();
 
@@ -186,6 +187,7 @@ function AppShell() {
             paddingTop: 6,
             paddingBottom: tabBarBottomPadding,
           },
+          ...(iosLiquidGlassTabBar(theme, isDark, tabBarHeight, tabBarBottomPadding) || {}),
           tabBarItemStyle: {
             paddingVertical: 0,
             justifyContent: 'center',
