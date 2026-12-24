@@ -85,6 +85,9 @@ const TOOL_CARDS = {
   },
 };
 
+const COMPOSER_MIN = 44;
+const COMPOSER_MAX = 120;
+
 function makeMsg(text, sender, extra = {}) {
   return { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, text, sender, ...extra };
 }
@@ -199,14 +202,14 @@ function TypingDots({ color, reduced }) {
   }, [a, b, c, reduced]);
 
   return (
-    <View style={{ flexDirection: 'row', gap: 5, paddingVertical: 4 }}>
+    <View style={{ flexDirection: 'row', gap: 5, paddingVertical: 2 }}>
       {[a, b, c].map((value, index) => (
         <Animated.View
           key={index}
           style={{
-            width: 7,
-            height: 7,
-            borderRadius: 4,
+            width: 6,
+            height: 6,
+            borderRadius: 3,
             backgroundColor: color,
             opacity: value,
           }}
@@ -230,18 +233,22 @@ export default function ChatScreen() {
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [topic, setTopic] = useState(null);
-  const [stuckCount, setStuckCount] = useState(0);
   const [finishing, setFinishing] = useState(false);
+  const [composerHeight, setComposerHeight] = useState(COMPOSER_MIN);
+  const [replyError, setReplyError] = useState(null);
   const listRef = useRef(null);
+  const inputRef = useRef(null);
   const seenIds = useRef(new Set());
+  const stuckCountRef = useRef(0);
+  const replyTimer = useRef(null);
   const pathOpacity = useRef(new Animated.Value(1)).current;
   const chatOpacity = useRef(new Animated.Value(0)).current;
   const sendScale = useRef(new Animated.Value(1)).current;
-  const chipsOpacity = useRef(new Animated.Value(1)).current;
 
   const started = path !== null;
   const canSend = Boolean(draft.trim()) && !sending;
   const showTopicChips = path === 'problem' && messages.length <= 2;
+  const canFinish = messages.some((m) => m.sender === 'user');
 
   const scrollToLatest = (animated = true) => {
     requestAnimationFrame(() => {
@@ -253,6 +260,10 @@ export default function ChatScreen() {
     setMessages((prev) => [...prev, msg]);
     scrollToLatest(true);
   };
+
+  useEffect(() => () => {
+    if (replyTimer.current) clearTimeout(replyTimer.current);
+  }, []);
 
   useEffect(() => {
     if (!started) return undefined;
@@ -280,6 +291,13 @@ export default function ChatScreen() {
   }, [started, pathOpacity, chatOpacity, reduced]);
 
   useEffect(() => {
+    if (started) return undefined;
+    pathOpacity.setValue(1);
+    chatOpacity.setValue(0);
+    return undefined;
+  }, [started, pathOpacity, chatOpacity]);
+
+  useEffect(() => {
     Animated.timing(sendScale, {
       toValue: canSend ? 1 : 0.96,
       duration: reduced ? 0 : 160,
@@ -288,21 +306,30 @@ export default function ChatScreen() {
     }).start();
   }, [canSend, reduced, sendScale]);
 
-  useEffect(() => {
-    if (reduced) {
-      chipsOpacity.setValue(1);
-      return undefined;
-    }
-    chipsOpacity.setValue(0.4);
-    const anim = Animated.timing(chipsOpacity, {
-      toValue: 1,
-      duration: MOTION.enter,
-      easing: MOTION.easeOut,
-      useNativeDriver: USE_NATIVE_DRIVER,
-    });
-    anim.start();
-    return () => anim.stop();
-  }, [showTopicChips, chipsOpacity, reduced]);
+  const resetConversation = () => {
+    if (replyTimer.current) clearTimeout(replyTimer.current);
+    // Restore the picker before the cleared chat can paint.
+    pathOpacity.setValue(1);
+    chatOpacity.setValue(0);
+    setPath(null);
+    setMessages([]);
+    setDraft('');
+    setSending(false);
+    setTopic(null);
+    setFinishing(false);
+    setComposerHeight(COMPOSER_MIN);
+    setReplyError(null);
+    stuckCountRef.current = 0;
+    seenIds.current = new Set();
+  };
+
+  const confirmNewConversation = () => {
+    if (!started) return;
+    showAlert('Start a new conversation?', 'This clears the current Manas thread. Journal stubs already saved stay in Journal.', [
+      { text: 'Stay here', style: 'cancel' },
+      { text: 'Start new', onPress: resetConversation },
+    ]);
+  };
 
   const choosePath = (next) => {
     setPath(next.id);
@@ -315,6 +342,7 @@ export default function ChatScreen() {
     );
     seenIds.current.add(greeting.id);
     setMessages([greeting]);
+    setReplyError(null);
   };
 
   const openTool = (card) => {
@@ -400,6 +428,28 @@ export default function ChatScreen() {
     };
   };
 
+  const deliverReply = (text, currentPath, nextTopic) => {
+    try {
+      const reply = reflectiveReply(text, currentPath, nextTopic);
+      append(makeMsg(reply.text, 'ai'));
+      setReplyError(null);
+
+      if (reply.stuck) {
+        const nextStuck = stuckCountRef.current + 1;
+        stuckCountRef.current = nextStuck;
+        // Only auto-offer on stuck signals — never randomly, or "Offer a tool"
+        // stacks a duplicate card on top of an earlier auto-offer.
+        if (nextStuck >= 1) {
+          offerToolCard(nextTopic || reply.suggest || 'default');
+        }
+      }
+    } catch {
+      setReplyError({ text, topic: nextTopic });
+    } finally {
+      setSending(false);
+    }
+  };
+
   const sendText = async (raw, opts = {}) => {
     const text = (raw ?? draft).trim();
     if (!path || !text || sending) return;
@@ -408,30 +458,30 @@ export default function ChatScreen() {
     if (nextTopic) setTopic(nextTopic);
 
     setDraft('');
+    setComposerHeight(COMPOSER_MIN);
     setSending(true);
+    setReplyError(null);
     append(makeMsg(text, 'user'));
     bumpAnalytics('chatMessages');
 
-    setTimeout(() => {
-      const reply = reflectiveReply(text, path, nextTopic);
-      append(makeMsg(reply.text, 'ai'));
-
-      if (reply.stuck) {
-        const nextStuck = stuckCount + 1;
-        setStuckCount(nextStuck);
-        // Only auto-offer on stuck signals — never randomly, or "Offer a tool"
-        // stacks a duplicate card on top of an earlier auto-offer.
-        if (nextStuck >= 1) {
-          offerToolCard(nextTopic || reply.suggest || 'default');
-        }
-      }
-
-      setSending(false);
+    if (replyTimer.current) clearTimeout(replyTimer.current);
+    replyTimer.current = setTimeout(() => {
+      deliverReply(text, path, nextTopic);
     }, 550);
   };
 
+  const retryReply = () => {
+    if (!replyError || sending || !path) return;
+    setSending(true);
+    setReplyError(null);
+    if (replyTimer.current) clearTimeout(replyTimer.current);
+    replyTimer.current = setTimeout(() => {
+      deliverReply(replyError.text, path, replyError.topic);
+    }, 400);
+  };
+
   const finishToJournal = async () => {
-    if (finishing) return;
+    if (finishing || !canFinish) return;
     setFinishing(true);
     try {
       const userBits = messages
@@ -468,11 +518,56 @@ export default function ChatScreen() {
     navigation.navigate('Therapy');
   };
 
-  const renderMessage = ({ item }) => {
+  const applyComposerHeight = (height) => {
+    const clamped = Math.max(COMPOSER_MIN, Math.min(COMPOSER_MAX, Math.ceil(height)));
+    setComposerHeight(clamped);
+  };
+
+  const onComposerSize = (event) => {
+    // Web scrollHeight cannot fall below the current field height, so shrink
+    // is measured separately after the draft changes.
+    if (Platform.OS === 'web') return;
+    applyComposerHeight(event.nativeEvent.contentSize.height);
+  };
+
+  const measureWebComposer = () => {
+    const node = inputRef.current;
+    if (!node || typeof node.scrollHeight !== 'number') return;
+    const previous = node.style.height;
+    node.style.height = '0px';
+    const next = node.scrollHeight;
+    node.style.height = previous;
+    applyComposerHeight(next);
+  };
+
+  const onComposerKey = (event) => {
+    if (Platform.OS !== 'web') return;
+    const native = event.nativeEvent || event;
+    // Enter that confirms an IME candidate must not send the draft.
+    if (native.isComposing || native.keyCode === 229 || event.isComposing) return;
+    const key = native.key || event.key;
+    const shift = native.shiftKey ?? event.shiftKey;
+    if (key === 'Enter' && !shift) {
+      event.preventDefault?.();
+      sendText();
+    }
+  };
+
+  const renderMessage = ({ item, index }) => {
+    const prev = index > 0 ? messages[index - 1] : null;
+    const grouped = Boolean(prev && prev.sender === item.sender && !prev.tool);
+    const isUser = item.sender === 'user';
+
     return (
       <MessageEnter id={item.id} seenIds={seenIds} reduced={reduced}>
-        <View style={[styles.bubble, item.sender === 'ai' ? styles.aiBubble : styles.userBubble]}>
-          <Text style={[styles.messageText, item.sender === 'user' && styles.userMessageText]}>
+        <View
+          style={[
+            styles.bubble,
+            isUser ? styles.userBubble : styles.aiBubble,
+            grouped && styles.groupedBubble,
+          ]}
+        >
+          <Text style={[styles.messageText, isUser && styles.userMessageText]}>
             {item.text}
           </Text>
         </View>
@@ -481,6 +576,8 @@ export default function ChatScreen() {
             style={styles.toolCard}
             onPress={() => openTool(item.tool)}
             activeOpacity={0.88}
+            accessibilityRole="button"
+            accessibilityLabel={`Try ${item.tool.title}`}
           >
             <View style={styles.toolOrb}>
               <Ionicons name="leaf-outline" size={16} color={theme.brand.primary} />
@@ -489,7 +586,9 @@ export default function ChatScreen() {
               <Text style={styles.toolTitle}>{item.tool.title}</Text>
               <Text style={styles.toolBody}>{item.tool.body}</Text>
             </View>
-            <Text style={styles.toolCta}>Try</Text>
+            <View style={styles.toolCta}>
+              <Text style={styles.toolCtaText}>Try</Text>
+            </View>
           </TouchableOpacity>
         ) : null}
       </MessageEnter>
@@ -511,8 +610,23 @@ export default function ChatScreen() {
           </Text>
         </View>
         {started ? (
-          <TouchableOpacity onPress={openTherapy} style={styles.therapyChip} accessibilityLabel="Therapy">
-            <Ionicons name="heart-outline" size={14} color={theme.brand.therapy} />
+          <TouchableOpacity
+            onPress={confirmNewConversation}
+            style={styles.headerIcon}
+            accessibilityLabel="Start a new conversation"
+            accessibilityRole="button"
+          >
+            <Ionicons name="create-outline" size={18} color={theme.text.secondary} />
+          </TouchableOpacity>
+        ) : null}
+        {started ? (
+          <TouchableOpacity
+            onPress={openTherapy}
+            style={styles.therapyChip}
+            accessibilityLabel="Therapy"
+            accessibilityRole="button"
+          >
+            <Ionicons name="heart-outline" size={16} color={theme.brand.therapy} />
           </TouchableOpacity>
         ) : null}
         <SosButton compact />
@@ -572,74 +686,110 @@ export default function ChatScreen() {
           >
             <FlatList
               ref={listRef}
+              style={styles.flex}
               data={messages}
               keyExtractor={(item) => item.id}
               renderItem={renderMessage}
-              extraData={sending}
+              extraData={`${sending}-${replyError ? 'err' : 'ok'}-${messages.length}`}
               contentContainerStyle={styles.chatList}
               keyboardShouldPersistTaps="handled"
               onContentSizeChange={() => scrollToLatest(true)}
               ListFooterComponent={
-                sending ? (
-                  <View style={[styles.bubble, styles.aiBubble, styles.typingBubble]}>
-                    <TypingDots color={theme.brand.companion} reduced={reduced} />
-                  </View>
-                ) : (
-                  <View style={styles.typingSpacer} />
-                )
+                <View>
+                  {sending ? (
+                    <View style={[styles.bubble, styles.aiBubble, styles.typingBubble]}>
+                      <TypingDots color={theme.text.muted} reduced={reduced} />
+                    </View>
+                  ) : null}
+                  {replyError ? (
+                    <TouchableOpacity
+                      style={styles.errorRow}
+                      onPress={retryReply}
+                      accessibilityRole="button"
+                      accessibilityLabel="Retry Manas reply"
+                    >
+                      <Text style={styles.errorText}>Manas could not reply just now.</Text>
+                      <Text style={styles.errorRetry}>Tap to try again</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
               }
             />
 
-            <Animated.View style={[styles.chipsRow, { opacity: chipsOpacity }]}>
-              {showTopicChips ? (
-                TOPIC_CHIPS.map((chip) => (
-                  <TouchableOpacity
-                    key={chip.id}
-                    style={styles.chip}
-                    onPress={() => sendText(chip.label, { topic: chip.id })}
-                    disabled={sending}
-                  >
-                    <Text style={styles.chipText}>{chip.label}</Text>
-                  </TouchableOpacity>
-                ))
-              ) : (
-                <>
-                  <TouchableOpacity
-                    style={styles.chip}
-                    onPress={() => offerToolCard(topic || 'default')}
-                    disabled={sending}
-                  >
-                    <Text style={styles.chipText}>Offer a tool</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.chip, styles.finishChip]}
-                    onPress={finishToJournal}
-                    disabled={finishing || messages.length < 2}
-                  >
-                    <Text style={[styles.chipText, styles.finishChipText]}>Finish → Journal</Text>
-                  </TouchableOpacity>
-                </>
-              )}
-            </Animated.View>
+            <View style={styles.chipsRow}>
+              {showTopicChips
+                ? TOPIC_CHIPS.map((chip) => (
+                    <TouchableOpacity
+                      key={chip.id}
+                      style={styles.chip}
+                      onPress={() => sendText(chip.label, { topic: chip.id })}
+                      disabled={sending}
+                    >
+                      <Text style={styles.chipText}>{chip.label}</Text>
+                    </TouchableOpacity>
+                  ))
+                : (
+                  <>
+                    <TouchableOpacity
+                      style={styles.chip}
+                      onPress={() => offerToolCard(topic || 'default')}
+                      disabled={sending}
+                    >
+                      <Text style={styles.chipText}>Offer a tool</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.chip, styles.finishChip, !canFinish && styles.chipDisabled]}
+                      onPress={finishToJournal}
+                      disabled={finishing || !canFinish}
+                    >
+                      <Text style={[styles.chipText, styles.finishChipText]}>Finish → Journal</Text>
+                    </TouchableOpacity>
+                  </>
+                )}
+            </View>
 
             <View style={styles.inputContainer}>
               <TextInput
-                style={styles.input}
+                ref={inputRef}
+                style={[
+                  styles.input,
+                  { height: composerHeight },
+                  Platform.OS === 'web' ? styles.inputWeb : null,
+                ]}
                 placeholder="Share what's on your mind…"
                 placeholderTextColor={theme.text.muted}
                 value={draft}
-                onChangeText={setDraft}
-                onSubmitEditing={() => sendText()}
-                returnKeyType="send"
+                onChangeText={(text) => {
+                  setDraft(text);
+                  if (!text) {
+                    setComposerHeight(COMPOSER_MIN);
+                    return;
+                  }
+                  if (Platform.OS === 'web') {
+                    requestAnimationFrame(measureWebComposer);
+                  }
+                }}
+                onContentSizeChange={onComposerSize}
+                onKeyPress={onComposerKey}
+                multiline
+                blurOnSubmit={false}
+                returnKeyType="default"
                 editable={started && !sending}
+                textAlignVertical={composerHeight > COMPOSER_MIN + 8 ? 'top' : 'center'}
               />
-              <Animated.View style={{ transform: [{ scale: sendScale }], opacity: canSend ? 1 : 0.4 }}>
+              <Animated.View style={{ transform: [{ scale: sendScale }] }}>
                 <TouchableOpacity
-                  style={styles.sendButton}
+                  style={[styles.sendButton, !canSend && styles.sendButtonIdle]}
                   onPress={() => sendText()}
                   disabled={!canSend}
+                  accessibilityRole="button"
+                  accessibilityLabel="Send"
                 >
-                  <Text style={styles.sendText}>Send</Text>
+                  <Ionicons
+                    name="arrow-up"
+                    size={18}
+                    color={canSend ? theme.text.onPrimary : theme.text.muted}
+                  />
                 </TouchableOpacity>
               </Animated.View>
             </View>
@@ -662,25 +812,25 @@ function createStyles(theme) {
       flexDirection: 'row',
       alignItems: 'center',
       paddingHorizontal: 16,
-      paddingVertical: 12,
-      backgroundColor: theme.background.surface,
-      borderBottomWidth: 1,
+      paddingVertical: 10,
+      backgroundColor: theme.background.app,
+      borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: theme.border.subtle,
       gap: 8,
     },
     avatar: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
+      width: 36,
+      height: 36,
+      borderRadius: 18,
       backgroundColor: theme.brand.companionSoft,
       alignItems: 'center',
       justifyContent: 'center',
-      marginRight: 4,
+      marginRight: 2,
     },
     avatarCore: {
-      width: 18,
-      height: 18,
-      borderRadius: 9,
+      width: 14,
+      height: 14,
+      borderRadius: 7,
       backgroundColor: theme.brand.companion,
     },
     headerCopy: { flex: 1 },
@@ -693,25 +843,28 @@ function createStyles(theme) {
       fontFamily: fontFamily.medium,
       fontSize: 12,
       color: theme.text.muted,
-      marginTop: 2,
+      marginTop: 1,
+    },
+    headerIcon: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     therapyChip: {
       width: 36,
       height: 36,
       borderRadius: 18,
-      borderWidth: 1,
-      borderColor: theme.border.subtle,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: theme.isDark ? '#2A1848' : '#F0E8FF',
     },
     pathBody: { flex: 1, paddingHorizontal: 20, paddingTop: 28 },
     pathEyebrow: {
-      fontFamily: fontFamily.bold,
-      fontSize: 12,
-      letterSpacing: 0.8,
-      textTransform: 'uppercase',
-      color: theme.brand.companion,
+      fontFamily: fontFamily.medium,
+      fontSize: 13,
+      color: theme.text.muted,
       marginBottom: 8,
     },
     pathTitle: {
@@ -733,8 +886,6 @@ function createStyles(theme) {
       alignItems: 'center',
       backgroundColor: theme.background.surface,
       borderRadius: theme.radius.lg,
-      borderWidth: 1,
-      borderColor: theme.border.subtle,
       padding: 16,
       marginBottom: 12,
     },
@@ -768,31 +919,42 @@ function createStyles(theme) {
       padding: 10,
     },
     therapyLinkText: {
-      fontFamily: fontFamily.bold,
+      fontFamily: fontFamily.medium,
       fontSize: 14,
       color: theme.brand.therapy,
     },
-    chatList: { padding: 16, paddingBottom: 8, flexGrow: 1 },
-    typingBubble: { marginTop: 2, paddingVertical: 10 },
-    typingSpacer: { height: 8 },
-    bubble: {
-      paddingVertical: 12,
+    chatList: {
+      flexGrow: 1,
+      justifyContent: 'flex-end',
       paddingHorizontal: 16,
-      borderRadius: 18,
-      marginBottom: 10,
-      maxWidth: '82%',
+      paddingTop: 12,
+      paddingBottom: 6,
+    },
+    typingBubble: {
+      marginTop: 8,
+      paddingVertical: 12,
+      paddingHorizontal: 14,
+      alignSelf: 'flex-start',
+    },
+    bubble: {
+      paddingVertical: 10,
+      paddingHorizontal: 14,
+      borderRadius: 20,
+      marginTop: 10,
+      maxWidth: '78%',
+    },
+    groupedBubble: {
+      marginTop: 3,
     },
     aiBubble: {
       backgroundColor: theme.background.surface,
       alignSelf: 'flex-start',
-      borderWidth: 1,
-      borderColor: theme.border.subtle,
-      borderBottomLeftRadius: 4,
+      borderBottomLeftRadius: 6,
     },
     userBubble: {
       backgroundColor: theme.brand.primary,
       alignSelf: 'flex-end',
-      borderBottomRightRadius: 4,
+      borderBottomRightRadius: 6,
     },
     messageText: {
       fontFamily: fontFamily.regular,
@@ -804,38 +966,42 @@ function createStyles(theme) {
     toolCard: {
       flexDirection: 'row',
       alignItems: 'center',
-      alignSelf: 'flex-start',
-      maxWidth: '90%',
-      backgroundColor: theme.brand.primarySoft,
+      alignSelf: 'stretch',
+      backgroundColor: theme.background.surface,
       borderRadius: theme.radius.md,
-      borderWidth: 1,
-      borderColor: theme.border.subtle,
-      padding: 12,
-      marginBottom: 12,
-      marginTop: -4,
+      paddingVertical: 12,
+      paddingHorizontal: 12,
+      marginTop: 6,
       gap: 10,
     },
     toolOrb: {
       width: 34,
       height: 34,
       borderRadius: 17,
-      backgroundColor: theme.background.surface,
+      backgroundColor: theme.brand.primarySoft,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    toolCopy: { flex: 1 },
+    toolCopy: { flex: 1, minWidth: 0 },
     toolTitle: {
       fontFamily: fontFamily.bold,
       fontSize: 14,
-      color: theme.brand.primary,
+      color: theme.text.primary,
     },
     toolBody: {
       fontFamily: fontFamily.regular,
       fontSize: 12,
+      lineHeight: 17,
       color: theme.text.secondary,
       marginTop: 2,
     },
     toolCta: {
+      backgroundColor: theme.brand.primarySoft,
+      borderRadius: theme.radius.full,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+    },
+    toolCtaText: {
       fontFamily: fontFamily.bold,
       fontSize: 13,
       color: theme.brand.primary,
@@ -843,65 +1009,87 @@ function createStyles(theme) {
     chipsRow: {
       flexDirection: 'row',
       flexWrap: 'wrap',
+      alignItems: 'center',
       gap: 8,
-      paddingHorizontal: 12,
+      paddingHorizontal: 16,
+      paddingTop: 2,
       paddingBottom: 8,
-      minHeight: 44,
     },
     chip: {
       backgroundColor: theme.background.surface,
-      borderWidth: 1.5,
-      borderColor: theme.brand.companion,
       paddingHorizontal: 12,
       paddingVertical: 8,
       borderRadius: theme.radius.full,
     },
     chipText: {
-      fontFamily: fontFamily.bold,
+      fontFamily: fontFamily.medium,
       fontSize: 13,
       color: theme.text.primary,
     },
     finishChip: {
       backgroundColor: theme.brand.accentSoft,
-      borderColor: theme.brand.accent,
     },
     finishChipText: {
       color: theme.text.primary,
     },
+    chipDisabled: {
+      opacity: 0.45,
+    },
     inputContainer: {
       flexDirection: 'row',
-      padding: 12,
+      alignItems: 'flex-end',
+      paddingHorizontal: 12,
+      paddingTop: 4,
+      paddingBottom: 10,
       gap: 8,
-      borderTopWidth: 1,
-      borderTopColor: theme.border.subtle,
-      backgroundColor: theme.background.surface,
+      backgroundColor: theme.background.app,
     },
     input: {
       flex: 1,
-      backgroundColor: theme.background.app,
-      borderWidth: 1,
-      borderColor: theme.border.subtle,
-      borderRadius: theme.radius.xl,
+      backgroundColor: theme.background.surface,
+      borderRadius: 22,
       paddingHorizontal: 16,
-      paddingVertical: 12,
+      paddingTop: Platform.OS === 'ios' ? 12 : 10,
+      paddingBottom: Platform.OS === 'ios' ? 12 : 10,
       fontFamily: fontFamily.regular,
       fontSize: 15,
+      lineHeight: 20,
       color: theme.text.primary,
-      maxHeight: 100,
+      maxHeight: COMPOSER_MAX,
+    },
+    inputWeb: {
+      outlineStyle: 'none',
+      outlineWidth: 0,
     },
     sendButton: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
       backgroundColor: theme.brand.primary,
-      borderRadius: theme.radius.xl,
-      paddingHorizontal: 18,
-      justifyContent: 'center',
-      minWidth: 72,
-      minHeight: 46,
       alignItems: 'center',
+      justifyContent: 'center',
     },
-    sendText: {
+    sendButtonIdle: {
+      backgroundColor: theme.background.muted,
+    },
+    errorRow: {
+      alignSelf: 'flex-start',
+      marginTop: 8,
+      paddingVertical: 8,
+      paddingHorizontal: 12,
+      borderRadius: 14,
+      backgroundColor: theme.background.surface,
+    },
+    errorText: {
+      fontFamily: fontFamily.medium,
+      fontSize: 13,
+      color: theme.text.secondary,
+    },
+    errorRetry: {
       fontFamily: fontFamily.bold,
-      color: theme.text.onPrimary,
-      fontSize: 15,
+      fontSize: 13,
+      color: theme.brand.primary,
+      marginTop: 2,
     },
   });
 }
