@@ -48,12 +48,15 @@ export default function SettingsScreen({ navigation, onSessionReset }) {
     autoSaveMoodNoteToJournal: true,
   });
   const [syncing, setSyncing] = useState(false);
+  const [goalsLoaded, setGoalsLoaded] = useState(false);
   const goalsRef = useRef([]);
+  const goalsLoadedRef = useRef(false);
   const goalsPersistRef = useRef(Promise.resolve());
   const goalsPersistPendingRef = useRef(0);
   const goalsLocalGenRef = useRef(0);
 
   const persistGoals = useCallback((nextGoals) => {
+    if (!goalsLoadedRef.current) return;
     const snapshot = Array.isArray(nextGoals) ? [...nextGoals] : [];
     goalsPersistPendingRef.current += 1;
     goalsPersistRef.current = goalsPersistRef.current
@@ -80,11 +83,17 @@ export default function SettingsScreen({ navigation, onSessionReset }) {
     const goalsChangedDuringLoad = goalsLocalGenRef.current !== goalsGenAtStart;
     const persistInFlight =
       persistPendingAtStart > 0 || goalsPersistPendingRef.current > 0;
-    // Keep the in-memory toggle list while a write is queued or a later toggle landed.
-    if (!goalsChangedDuringLoad && !persistInFlight) {
+    const firstGoalsLoad = !goalsLoadedRef.current;
+    // First load always applies storage: a tap cannot have produced a valid local edit yet.
+    // After that, keep the in-memory toggle list while a write is queued or a later toggle landed.
+    if (firstGoalsLoad || (!goalsChangedDuringLoad && !persistInFlight)) {
       const nextGoals = savedGoals || [];
       goalsRef.current = nextGoals;
       setGoals(nextGoals);
+    }
+    if (firstGoalsLoad) {
+      goalsLoadedRef.current = true;
+      setGoalsLoaded(true);
     }
     setUserId(id || '');
     setSessionMode(mode || 'offline');
@@ -106,6 +115,7 @@ export default function SettingsScreen({ navigation, onSessionReset }) {
   };
 
   const toggleGoal = (goalId) => {
+    if (!goalsLoadedRef.current) return;
     const prev = goalsRef.current || [];
     const next = prev.includes(goalId)
       ? prev.filter((g) => g !== goalId)
@@ -241,7 +251,12 @@ export default function SettingsScreen({ navigation, onSessionReset }) {
               return (
                 <TouchableOpacity
                   key={g.id}
-                  style={[styles.goalChip, active && styles.goalChipActive]}
+                  style={[
+                    styles.goalChip,
+                    active && styles.goalChipActive,
+                    !goalsLoaded && styles.goalChipDisabled,
+                  ]}
+                  disabled={!goalsLoaded}
                   onPress={() => toggleGoal(g.id)}
                 >
                   <Text style={[styles.goalChipText, active && styles.goalChipTextActive]}>
@@ -489,6 +504,7 @@ function createStyles(theme) {
       backgroundColor: theme.brand.wellnessSoft,
       borderColor: theme.brand.wellness,
     },
+    goalChipDisabled: { opacity: 0.55 },
     goalChipText: { fontSize: 13, fontWeight: '600', color: theme.text.secondary },
     goalChipTextActive: { color: theme.brand.wellness },
     row: {
