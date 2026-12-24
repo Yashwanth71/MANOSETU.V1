@@ -387,6 +387,7 @@ export const getAnalytics = async () => {
   if (!raw) {
     return {
       chatMessages: 0,
+      manasSessions: 0,
       roomsJoined: 0,
       bookingsRequested: 0,
       checkIns: 0,
@@ -396,6 +397,7 @@ export const getAnalytics = async () => {
   try {
     return {
       chatMessages: 0,
+      manasSessions: 0,
       roomsJoined: 0,
       bookingsRequested: 0,
       checkIns: 0,
@@ -405,6 +407,7 @@ export const getAnalytics = async () => {
   } catch {
     return {
       chatMessages: 0,
+      manasSessions: 0,
       roomsJoined: 0,
       bookingsRequested: 0,
       checkIns: 0,

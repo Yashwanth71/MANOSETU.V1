@@ -1,5 +1,5 @@
 // src/services/authService.js
-import { apiClient } from './apiClient';
+import { apiClient, isRemoteApiConfigured } from './apiClient';
 import {
   saveUserId,
   saveSessionMode,
@@ -37,10 +37,16 @@ async function resolveDeviceId() {
 export const AuthService = {
   /**
    * Generates a stateless anonymous session and saves the UUID to the device.
-   * Uses a short timeout so offline / local-first boot stays responsive.
+   * Skips remote call instantly when EXPO_PUBLIC_API_URL is unset (local-first).
    * Reuses a persisted device id and keeps an existing non-guest user id.
    */
   initializeAnonymousSession: async ({ timeoutMs = 3000 } = {}) => {
+    if (!isRemoteApiConfigured()) {
+      const err = new Error('Remote API not configured — using local guest session');
+      console.warn('AuthService offline fallback:', err.message);
+      throw err;
+    }
+
     try {
       const deviceId = await resolveDeviceId();
       const existingUserId = await getUserId();
